@@ -1,0 +1,38 @@
+name: iOS Unsigned IPA
+
+# macOS runners bill Action minutes, so this workflow runs manually only.
+# In the GitHub repo: Actions → iOS Unsigned IPA → Run workflow.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Same pinned Xcode as ci.yml / release.yml.
+  DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+
+jobs:
+  build-ios-ipa:
+    name: Build unsigned iOS IPA
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify Xcode
+        run: |
+          [ -d "$DEVELOPER_DIR" ] || { echo "Missing Xcode: $DEVELOPER_DIR" >&2; exit 1; }
+          xcodebuild -version
+          swift --version
+
+      - name: Build unsigned IPA
+        run: bash Scripts/build-ios-ipa.sh
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CodaIOS-unsigned-ipa
+          path: build/ios-ipa/*.ipa
+          retention-days: 30
