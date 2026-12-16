@@ -131,6 +131,8 @@ final class PlayerService: ObservableObject {
             } ?? 0
         }
     }
+    /// Imported sandboxed files have no online quality tiers to switch between.
+    var isLocalImportedTrack: Bool { currentTrack?.localFileURL != nil }
     /// Positive values display lyrics earlier; integer tenths avoid rounding drift.
     @Published private(set) var lyricsTimingSteps = 0 {
         didSet {
@@ -345,7 +347,7 @@ final class PlayerService: ObservableObject {
     /// Set when a failure skips to the next song, so that skip keeps counting
     /// toward the stop after five in a row instead of resetting it.
     private var advancingAfterFailure = false
-    private var reportingBitrate: Int?
+    private(set) var reportingBitrate: Int?
     /// Each platform's own playback reporter (NetEase's play history, KuGou's CSCC upload).
     private var reportersByProvider: [MusicProvider: any PlatformPlayReporter] = [:]
     /// Each served platform's reporter, made once per platform as plugins come.
@@ -2748,7 +2750,9 @@ final class PlayerService: ObservableObject {
     private func playLocalFile(_ url: URL, for track: Track, generation: Int,
                                resumeAt: TimeInterval = 0) async {
         servedQishuiQualityOption = nil
-        servedQuality = AudioQualityCheck.localLevel(url: url, reported: nil)
+        servedQuality = nil
+        reportingBitrate = AudioQualityCheck.localBitrate(url: url)
+            .map { Int((Double($0) / 1000).rounded()) }
         _ = await installResolvedAsset(AVURLAsset(url: url), for: track, generation: generation,
                                        durationMS: track.durationMS, resumeAt: resumeAt)
     }
