@@ -406,7 +406,7 @@ struct NowPlayingView: View {
     private func singleColumnTrackHeader(width: CGFloat) -> some View {
         HStack(spacing: 12) {
             #if os(iOS)
-            portraitArtworkLink(size: 72, expanded: false)
+            portraitArtworkLink(width: 72, height: 72, expanded: false)
             #else
             artworkView(size: 72, cornerRadius: 12)
             #endif
@@ -650,9 +650,10 @@ struct NowPlayingView: View {
             let controlsHeight = metrics.progressHeight + metrics.progressGap
                 + metrics.transportHeight + metrics.transportGap + metrics.utilityHeight
             let availableCoverHeight = available.size.height - controlsHeight - iPadMetadataHeight - 32
-            let coverSize = max(0, min(width * 0.52, availableCoverHeight))
+            let coverWidth = max(0, width * 0.84)
+            let coverHeight = max(0, min(availableCoverHeight, coverWidth * 1.10))
             VStack(spacing: 0) {
-                portraitArtworkLink(size: coverSize, expanded: true)
+                portraitArtworkLink(width: coverWidth, height: coverHeight, expanded: true)
                     .background {
                         if measuresArtwork {
                             GeometryReader { geometry in
@@ -708,13 +709,13 @@ struct NowPlayingView: View {
     }
 
     @ViewBuilder
-    private func portraitArtworkLink(size: CGFloat, expanded: Bool) -> some View {
+    private func portraitArtworkLink(width: CGFloat, height: CGFloat, expanded: Bool) -> some View {
         if let album = player.currentTrack?.album, album.id != 0 {
             Button {
                 openTrackDestination(.album(album.id))
             } label: {
                 Color.clear
-                    .frame(width: size, height: size)
+                    .frame(width: width, height: height)
                     .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
             .buttonStyle(.plain)
@@ -722,7 +723,7 @@ struct NowPlayingView: View {
             .accessibilityLabel("打开专辑：\(album.name)")
             .accessibilityIdentifier(expanded ? "portraitLargeArtwork" : "portraitSmallArtwork")
         } else {
-            Color.clear.frame(width: size, height: size)
+            Color.clear.frame(width: width, height: height)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
