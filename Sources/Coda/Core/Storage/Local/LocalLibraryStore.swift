@@ -57,7 +57,7 @@ final class LocalLibraryStore: ObservableObject {
 
     // MARK: - Import
 
-    func import(urls: [URL]) async {
+    func importFiles(urls: [URL]) async {
         for url in urls {
             await importOne(url: url)
         }

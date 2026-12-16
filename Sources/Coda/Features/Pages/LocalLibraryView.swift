@@ -100,7 +100,7 @@ struct LocalLibraryView: View {
     private func presentImport() {
         picker.present([.audio], asCopy: true, allowsMultipleSelection: true) { result in
             guard case .success(let urls) = result else { return }
-            Task { await store.import(urls: urls) }
+            Task { await store.importFiles(urls: urls) }
         }
     }
 
