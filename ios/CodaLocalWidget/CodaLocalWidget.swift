@@ -221,28 +221,26 @@ private struct PlaybackWidgetView: View {
 
     @ViewBuilder
     private var coverView: some View {
-        Link(destination: openURL) {
-            Group {
-                if let coverImage {
-                    Image(platformImage: coverImage)
-                        .resizable()
-                        .aspectRatio(contentMode: .fill)
-                        .frame(width: 92, height: 92)
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
-                        .shadow(color: .black.opacity(0.35), radius: 8, x: 0, y: 4)
-                } else {
-                    RoundedRectangle(cornerRadius: 14)
-                        .fill(.white.opacity(0.12))
-                        .frame(width: 92, height: 92)
-                        .overlay {
-                            Image(systemName: "music.note")
-                                .font(.title)
-                                .foregroundStyle(.white.opacity(0.55))
-                        }
-                }
+        Group {
+            if let coverImage {
+                Image(platformImage: coverImage)
+                    .resizable()
+                    .aspectRatio(contentMode: .fill)
+                    .frame(width: 92, height: 92)
+                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                    .shadow(color: .black.opacity(0.35), radius: 8, x: 0, y: 4)
+            } else {
+                RoundedRectangle(cornerRadius: 14)
+                    .fill(.white.opacity(0.12))
+                    .frame(width: 92, height: 92)
+                    .overlay {
+                        Image(systemName: "music.note")
+                            .font(.title)
+                            .foregroundStyle(.white.opacity(0.55))
+                    }
             }
         }
-        .buttonStyle(.plain)
+        .widgetURL(openURL)
     }
 
     private func loadCover() {
@@ -269,19 +267,17 @@ private struct PlaybackWidgetView: View {
     }
 
     private func widgetButton(_ symbol: String, action: String) -> some View {
-        Link(destination: URL(string: "codalocal://player/\(action)")!) {
-            Image(systemName: symbol)
-                .font(symbol == "play.fill" || symbol == "pause.fill" ? .title2 : .body)
-                .foregroundStyle(.white)
-                .frame(width: symbol == "play.fill" || symbol == "pause.fill" ? 44 : 30,
-                       height: symbol == "play.fill" || symbol == "pause.fill" ? 44 : 30)
-                .background {
-                    if symbol == "play.fill" || symbol == "pause.fill" {
-                        Circle().fill(.white.opacity(0.14))
-                    }
+        Image(systemName: symbol)
+            .font(symbol == "play.fill" || symbol == "pause.fill" ? .title2 : .body)
+            .foregroundStyle(.white)
+            .frame(width: symbol == "play.fill" || symbol == "pause.fill" ? 44 : 30,
+                   height: symbol == "play.fill" || symbol == "pause.fill" ? 44 : 30)
+            .background {
+                if symbol == "play.fill" || symbol == "pause.fill" {
+                    Circle().fill(.white.opacity(0.14))
                 }
-        }
-        .buttonStyle(.plain)
+            }
+            .widgetURL(URL(string: "codalocal://player/\(action)")!)
     }
 
     private func widgetImage(contentsOf url: URL) -> PlatformImage? {
