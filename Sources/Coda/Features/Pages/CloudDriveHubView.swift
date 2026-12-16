@@ -43,7 +43,7 @@ struct CloudDriveHubView: View {
                 Spacer()
                 Text(session == nil ? "未接入" : "已登录")
                     .font(.caption)
-                    .foregroundStyle(session == nil ? .secondary : .green)
+                    .foregroundStyle(session == nil ? Color.secondary : Color.green)
             }
 
             Text(notice(for: provider))
