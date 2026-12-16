@@ -55,9 +55,13 @@ struct Track: Codable, Hashable, Identifiable {
     let isCloud: Bool
     /// Some endpoints (cloudsearch, FM) embed the privilege in the track itself.
     let embeddedPrivilege: TrackPrivilege?
-    /// Sandboxed local audio file URL; nil for online/platform tracks.
+    /// Local source-folder audio file URL; nil for online/platform tracks.
     /// This field is intentionally excluded from queue Codable persistence.
     var localFileURL: URL? = nil
+    /// Security-scoped bookmark for the source folder; nil for online/platform tracks.
+    var localBookmarkData: Data? = nil
+    /// Audio file path relative to the bookmarked source folder.
+    var localRelativePath: String? = nil
     /// Sandboxed embedded cover file URL; nil for online/platform tracks.
     var localCoverFileURL: URL? = nil
 

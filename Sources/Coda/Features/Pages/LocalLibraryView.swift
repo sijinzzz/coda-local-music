@@ -57,7 +57,7 @@ struct LocalLibraryView: View {
                 EmptyStateView(
                     icon: "folder",
                     title: "还没有导入本地歌曲",
-                    subtitle: "从「文件」App 选择音频导入后，会在这里显示"
+                    subtitle: "从「文件」App 选择存放歌曲的文件夹后，会在这里显示"
                 )
                 .frame(minHeight: 300)
             } else if displayedTracks.isEmpty {
@@ -146,9 +146,9 @@ struct LocalLibraryView: View {
     // MARK: - Import
 
     private func presentImport() {
-        picker.present([.audio], asCopy: true, allowsMultipleSelection: true) { result in
-            guard case .success(let urls) = result else { return }
-            Task { await store.importFiles(urls: urls) }
+        picker.present([.folder], asCopy: false, allowsMultipleSelection: false) { result in
+            guard case .success(let urls) = result, let folderURL = urls.first else { return }
+            Task { await store.importFolder(url: folderURL) }
         }
     }
 

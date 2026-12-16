@@ -1683,8 +1683,9 @@ final class PlayerService: ObservableObject {
         let goal = QualityRace.Goal.current
         let cacheEnabled = SettingsManager.shared.enableAudioCache && !skipsLocalCopies
 
-        // Imported local files bypass OfflineStore and online source resolution.
-        if let localURL = track.localFileURL,
+        // Referenced local files bypass OfflineStore and online source resolution.
+        if let record = LocalLibraryStore.shared.record(for: track.id),
+           let localURL = LocalLibraryStore.shared.resolvedFileURL(for: record),
            FileManager.default.fileExists(atPath: localURL.path) {
             await playLocalFile(localURL, for: track, generation: generation, resumeAt: resumeAt)
             return
@@ -2248,6 +2249,7 @@ final class PlayerService: ObservableObject {
             releaseAudioCacheLease(cacheLease)
         }
         releaseOfflineLease()
+        LocalLibraryStore.shared.releaseAccess()
     }
 
     private func displayLyrics(_ response: LyricResponse) {
