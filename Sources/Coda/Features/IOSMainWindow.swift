@@ -844,6 +844,7 @@ public struct IOSMainWindow: View {
     @State private var homePath: [Destination] = []
     @State private var searchPath: [Destination] = []
     @State private var libraryPath: [Destination] = []
+    @State private var localPath: [Destination] = []
     @State private var iPadPath: [Destination] = []
 
     public init() {}
@@ -870,7 +871,7 @@ public struct IOSMainWindow: View {
             .environmentObject(player)
             .environmentObject(account)
         .onChange(of: account.sessionRevision) { _ in
-            homePath = []; searchPath = []; libraryPath = []; iPadPath = []
+            homePath = []; searchPath = []; libraryPath = []; localPath = []; iPadPath = []
         }
             .environmentObject(settings)
             .environmentObject(toasts)
@@ -1125,6 +1126,9 @@ public struct IOSMainWindow: View {
                     Image(uiImage: LibraryStackIcon.tabBarImage)
                 }
             }
+            Tab("本地", systemImage: "folder.fill", value: .local) {
+                tabStack(.local) { LocalLibraryView() }
+            }
         }
         // A tap on the bar goes through `tabSelection`, so it still pushes the pages;
         // changes made from code (the landscape bar, Cover Flow) are mirrored back.
@@ -1146,6 +1150,7 @@ public struct IOSMainWindow: View {
                     page(.home, width: width) { tabStack(.home) { HomeView() } }
                     page(.search, width: width) { tabStack(.search) { SearchView(query: "").id(account.sessionRevision) } }
                     page(.library, width: width) { tabStack(.library) { LibraryView(showLogin: $showLogin) } }
+                    page(.local, width: width) { tabStack(.local) { LocalLibraryView() } }
                 }
             }
             // Changes made under Cover Flow's own row push follow at once.
@@ -1310,11 +1315,17 @@ public struct IOSMainWindow: View {
         case .home: homePath = []
         case .search: searchPath = []
         case .library: libraryPath = []
+        case .local: localPath = []
         }
     }
 
     private func openDestination(_ destination: Destination) {
         player.showNowPlaying = false
+        if destination == .localFiles, UIDevice.current.userInterfaceIdiom != .pad {
+            selectedTab = .local
+            localPath = []
+            return
+        }
         if UIDevice.current.userInterfaceIdiom == .pad {
             iPadPath.appendIfNotCurrent(destination)
             return
@@ -1366,6 +1377,7 @@ public struct IOSMainWindow: View {
         case .home: return $homePath
         case .search: return $searchPath
         case .library: return $libraryPath
+        case .local: return $localPath
         }
     }
 }

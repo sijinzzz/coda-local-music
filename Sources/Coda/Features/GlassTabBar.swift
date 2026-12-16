@@ -2,7 +2,7 @@ import QuartzCore
 import SwiftUI
 
 enum IOSTab: Hashable {
-    case home, search, library
+    case home, search, library, local
 }
 
 extension IOSTab {
@@ -11,6 +11,7 @@ extension IOSTab {
         .init(tab: .home, title: "推荐", icon: "house"),
         .init(tab: .search, title: "探索", icon: "safari"),
         .init(tab: .library, title: "音乐库", icon: NavigationSymbol.library),
+        .init(tab: .local, title: "本地", icon: "folder.fill"),
     ]
 }
 
