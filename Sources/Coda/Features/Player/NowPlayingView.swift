@@ -826,28 +826,36 @@ struct NowPlayingView: View {
     }
 
     private func portraitUtilityBar(allowsArtwork: Bool) -> some View {
-        let repeatIcon = player.repeatMode == .one ? "repeat.1" : "repeat"
+        let playbackMode = player.unifiedPlaybackMode
+        let playbackModeIcon: String = {
+            switch playbackMode {
+            case .listLoop: return "repeat"
+            case .singleLoop: return "repeat.1"
+            case .shuffle: return "shuffle"
+            }
+        }()
+        let playbackModeLabel: String = {
+            switch playbackMode {
+            case .listLoop: return "列表循环"
+            case .singleLoop: return "单曲循环"
+            case .shuffle: return "随机播放"
+            }
+        }()
         return HStack(spacing: 0) {
-            CurrentPlaybackDeviceButton()
-                .layoutPriority(-1)
-            Spacer(minLength: 12)
-            HStack(spacing: 2) {
+            HStack(spacing: Theme.Spacing.small) {
+                CurrentPlaybackDeviceButton()
+                    .layoutPriority(-1)
                 if player.isFMMode {
                     iPadPanelButton("trash", label: "不喜欢", selected: false) {
                         player.fmTrash()
                     }
                 } else {
-                    iPadPanelButton("shuffle", label: "随机播放", selected: player.shuffleEnabled) {
-                        player.toggleShuffle()
+                    iPadPanelButton(playbackModeIcon, label: playbackModeLabel, selected: true) {
+                        player.cycleUnifiedPlaybackMode()
                     }
-                }
-                iPadPanelButton(repeatIcon, label: "循环模式", selected: player.repeatMode != .off) {
-                    player.cycleRepeatMode()
+                    .disabled(player.currentTrack == nil)
                 }
             }
-            .padding(4)
-            .background(Capsule().fill(.white.opacity(0.08)))
-            .disabled(player.currentTrack == nil)
             Spacer(minLength: 12)
             HStack(spacing: Theme.Spacing.small) {
                 iPadPanelButton("text.bubble", label: "歌曲评论", selected: iPadPanel == .comments && playlistTrack == nil) {

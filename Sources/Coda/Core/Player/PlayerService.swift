@@ -19,6 +19,12 @@ enum RepeatMode: String, CaseIterable {
     }
 }
 
+/// Portrait player exposes one button that cycles between list repeat,
+/// single repeat and shuffle. The three states are mutually exclusive.
+enum UnifiedPlaybackMode: String, CaseIterable {
+    case listLoop, singleLoop, shuffle
+}
+
 /// Where playback started from — listed under "Recently Played" in the Dock
 /// menu, where picking one reloads it and starts playing again.
 ///
@@ -1300,6 +1306,36 @@ final class PlayerService: ObservableObject {
         guard !isFMMode else { return }
         repeatMode = repeatMode.next
         RunLog.info(.playback, "循环模式：\(repeatMode.rawValue)")
+    }
+
+    var unifiedPlaybackMode: UnifiedPlaybackMode {
+        if shuffleEnabled { return .shuffle }
+        return repeatMode == .one ? .singleLoop : .listLoop
+    }
+
+    func cycleUnifiedPlaybackMode() {
+        guard !isFMMode else { return }
+        switch unifiedPlaybackMode {
+        case .listLoop: selectUnifiedPlaybackMode(.singleLoop)
+        case .singleLoop: selectUnifiedPlaybackMode(.shuffle)
+        case .shuffle: selectUnifiedPlaybackMode(.listLoop)
+        }
+    }
+
+    func selectUnifiedPlaybackMode(_ mode: UnifiedPlaybackMode) {
+        guard !isFMMode else { return }
+        switch mode {
+        case .listLoop:
+            if shuffleEnabled { toggleShuffle() }
+            repeatMode = .all
+        case .singleLoop:
+            if shuffleEnabled { toggleShuffle() }
+            repeatMode = .one
+        case .shuffle:
+            repeatMode = .off
+            if !shuffleEnabled { toggleShuffle() }
+        }
+        RunLog.info(.playback, "播放模式：\(mode.rawValue)")
     }
 
     /// Jump to a track in the upcoming list (queue panel click).
