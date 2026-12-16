@@ -35,7 +35,6 @@ xcodebuild \
   CODE_SIGNING_ALLOWED=NO \
   CODE_SIGN_REQUIRED=NO \
   CODE_SIGN_IDENTITY="" \
-  CODE_SIGN_ENTITLEMENTS="" \
   build
 
 APP_PATH="$(find "$DERIVED/Build/Products" -type d -name 'CodaIOS.app' -print -quit || true)"

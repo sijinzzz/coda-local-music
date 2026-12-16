@@ -1,5 +1,6 @@
 import SwiftUI
 import WidgetKit
+import CoreImage
 
 #if canImport(UIKit)
 import UIKit
@@ -19,6 +20,16 @@ extension Image {
     }
 }
 
+extension PlatformImage {
+    init?(data: Data) {
+        #if canImport(UIKit)
+        self.init(data: data)
+        #else
+        self.init(data: data)
+        #endif
+    }
+}
+
 @main
 struct CodaLocalWidgetBundle: WidgetBundle {
     var body: some Widget {
@@ -32,7 +43,6 @@ struct CodaLocalMusicWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: Self.kind, provider: PlaybackProvider()) { entry in
             PlaybackWidgetView(entry: entry)
-                .widgetBackground(WidgetBackgroundView())
         }
         .configurationDisplayName("Coda 本地音乐")
         .description("显示当前播放的歌曲、封面和播放控制。")
@@ -79,13 +89,87 @@ private struct PlaybackProvider: TimelineProvider {
     }
 }
 
+private struct WidgetPalette {
+    let background: Color
+    let secondary: Color
+
+    #if canImport(UIKit)
+    init?(image: UIImage) {
+        guard let cgImage = image.cgImage else { return nil }
+        let ciImage = CIImage(cgImage: cgImage)
+        guard let filter = CIFilter(
+            name: "CIAreaAverage",
+            parameters: [
+                kCIInputImageKey: ciImage,
+                kCIInputExtentKey: CIVector(cgRect: ciImage.extent)
+            ]
+        ), let outputImage = filter.outputImage else { return nil }
+
+        var rgba: [UInt8] = [0, 0, 0, 0]
+        CIContext().render(
+            outputImage,
+            toBitmap: &rgba,
+            rowBytes: 16,
+            bounds: CGRect(x: 0, y: 0, width: 1, height: 1),
+            format: .RGBA8,
+            colorSpace: CGColorSpaceCreateDeviceRGB()
+        )
+
+        let average = UIColor(
+            red: CGFloat(rgba[0]) / 255,
+            green: CGFloat(rgba[1]) / 255,
+            blue: CGFloat(rgba[2]) / 255,
+            alpha: 1
+        )
+        var hue: CGFloat = 0
+        var saturation: CGFloat = 0
+        var brightness: CGFloat = 0
+        var alpha: CGFloat = 0
+        average.getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha)
+
+        let secondary = UIColor(
+            hue: hue,
+            saturation: min(saturation, 0.65),
+            brightness: max(brightness * 0.32, 0.12),
+            alpha: 1
+        )
+        let background = UIColor(
+            hue: hue,
+            saturation: min(saturation, 0.55),
+            brightness: max(brightness * 0.18, 0.07),
+            alpha: 1
+        )
+        self.secondary = Color(secondary)
+        self.background = Color(background)
+    }
+    #else
+    init?(image: NSImage) {
+        return nil
+    }
+    #endif
+}
+
 private struct PlaybackWidgetView: View {
     let entry: PlaybackEntry
+    @State private var coverImage: PlatformImage?
+    @State private var palette: WidgetPalette?
+
     private var state: PlaybackState? { entry.state }
     private var title: String { state?.title ?? "" }
     private var artist: String { state?.artist ?? "" }
 
     var body: some View {
+        ZStack {
+            backgroundLayer
+            content
+        }
+        .widgetBackground(backgroundLayer)
+        .onAppear(perform: loadCover)
+        .onChange(of: state?.coverFileURL ?? "") { _ in loadCover() }
+        .onChange(of: state?.coverRemoteURL ?? "") { _ in loadCover() }
+    }
+
+    private var content: some View {
         HStack(spacing: 14) {
             coverView
             VStack(alignment: .leading, spacing: 6) {
@@ -113,28 +197,69 @@ private struct PlaybackWidgetView: View {
         .widgetURL(URL(string: "codalocal://open"))
     }
 
+    private var backgroundLayer: some View {
+        ZStack {
+            if let coverImage {
+                Image(platformImage: coverImage)
+                    .resizable()
+                    .scaledToFill()
+                    .blur(radius: 20)
+                    .opacity(0.35)
+                    .clipped()
+            }
+            LinearGradient(
+                colors: [
+                    palette?.secondary ?? Color(red: 0.16, green: 0.09, blue: 0.08),
+                    palette?.background ?? Color.black
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            Color.black.opacity(0.22)
+        }
+    }
+
     @ViewBuilder
     private var coverView: some View {
-        if let fileURLString = state?.coverFileURL, let url = URL(string: fileURLString),
-           let image = widgetImage(contentsOf: url) {
-            Image(platformImage: image)
+        if let coverImage {
+            Image(platformImage: coverImage)
                 .resizable()
                 .aspectRatio(contentMode: .fill)
-                .frame(width: 96, height: 96)
+                .frame(width: 92, height: 92)
                 .clipShape(RoundedRectangle(cornerRadius: 14))
-        } else if let remote = state?.coverRemoteURL, let url = URL(string: remote) {
-            RemoteCoverImageView(url: url)
-                .frame(width: 96, height: 96)
-                .clipShape(RoundedRectangle(cornerRadius: 14))
+                .shadow(color: .black.opacity(0.35), radius: 8, x: 0, y: 4)
         } else {
             RoundedRectangle(cornerRadius: 14)
                 .fill(.white.opacity(0.12))
-                .frame(width: 96, height: 96)
+                .frame(width: 92, height: 92)
                 .overlay {
                     Image(systemName: "music.note")
                         .font(.title)
                         .foregroundStyle(.white.opacity(0.55))
                 }
+        }
+    }
+
+    private func loadCover() {
+        if let fileString = state?.coverFileURL,
+           let url = URL(string: fileString),
+           let image = widgetImage(contentsOf: url) {
+            coverImage = image
+            palette = WidgetPalette(image: image)
+            return
+        }
+
+        coverImage = nil
+        palette = nil
+
+        guard let remote = state?.coverRemoteURL, let url = URL(string: remote) else { return }
+        Task {
+            guard let (data, _) = try? await URLSession.shared.data(from: url),
+                  let image = PlatformImage(data: data) else { return }
+            await MainActor.run {
+                coverImage = image
+                palette = WidgetPalette(image: image)
+            }
         }
     }
 
@@ -160,37 +285,6 @@ private struct PlaybackWidgetView: View {
         #else
         NSImage(contentsOf: url)
         #endif
-    }
-}
-
-private struct WidgetBackgroundView: View {
-    var body: some View {
-        LinearGradient(colors: [Color(red: 0.16, green: 0.09, blue: 0.08), Color.black],
-                       startPoint: .topLeading, endPoint: .bottomTrailing)
-    }
-}
-
-private struct RemoteCoverImageView: View {
-    let url: URL
-    @State private var image: PlatformImage?
-
-    var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 14).fill(.white.opacity(0.12))
-            if let image {
-                Image(platformImage: image)
-                    .resizable()
-                    .aspectRatio(contentMode: .fill)
-            }
-        }
-        .task {
-            guard let (data, _) = try? await URLSession.shared.data(from: url) else { return }
-            #if canImport(UIKit)
-            image = UIImage(data: data)
-            #else
-            image = NSImage(data: data)
-            #endif
-        }
     }
 }
 
