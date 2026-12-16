@@ -1,0 +1,38 @@
+# Codemagic cloud macOS CI: unsigned iOS IPA for later Sideloadly signing.
+#
+# This workflow intentionally does not configure Apple certificates or
+# provisioning profiles. The build script produces an unsigned .ipa; the free
+# Apple ID signing step remains on Windows with Sideloadly.
+
+workflows:
+  ios-unsigned-ipa:
+    name: Coda iOS unsigned IPA
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+
+    environment:
+      vars:
+        XCODE_WORKSPACE: ios/CodaIOS.xcworkspace
+        XCODE_SCHEME: CodaIOS
+      xcode: latest
+      cocoapods: default
+
+    triggering:
+      events:
+        - push
+        - pull_request
+      branch_patterns:
+        - pattern: main
+          source: true
+
+    scripts:
+      - name: Show Xcode and Swift toolchain
+        script: |
+          xcodebuild -version
+          swift --version
+
+      - name: Build unsigned iOS IPA
+        script: bash Scripts/build-ios-ipa.sh
+
+    artifacts:
+      - build/ios-ipa/*.ipa
