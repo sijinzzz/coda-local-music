@@ -850,7 +850,7 @@ struct NowPlayingView: View {
                         player.fmTrash()
                     }
                 } else {
-                    iPadPanelButton(playbackModeIcon, label: playbackModeLabel, selected: true) {
+                    iPadPanelButton(playbackModeIcon, label: playbackModeLabel, selected: false) {
                         player.cycleUnifiedPlaybackMode()
                     }
                     .disabled(player.currentTrack == nil)
