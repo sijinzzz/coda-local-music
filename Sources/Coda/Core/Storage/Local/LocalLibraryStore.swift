@@ -116,20 +116,18 @@ final class LocalLibraryStore: ObservableObject {
         do {
             let duration = try await asset.load(.duration).seconds
             let items = try await asset.load(.metadata)
-            var title: String?
-            var artist: String?
-            var album: String?
-            var artwork: Data?
-
-            for item in items {
-                switch item.commonKey {
-                case .title: title = try? await item.load(.stringValue)
-                case .artist: artist = try? await item.load(.stringValue)
-                case .albumName: album = try? await item.load(.stringValue)
-                case .artwork: artwork = try? await item.load(.dataValue)
-                default: break
-                }
-            }
+            let title = try? await AVMetadataItem.metadataItems(
+                from: items, filteredByIdentifier: .commonIdentifierTitle
+            ).first?.load(.stringValue)
+            let artist = try? await AVMetadataItem.metadataItems(
+                from: items, filteredByIdentifier: .commonIdentifierArtist
+            ).first?.load(.stringValue)
+            let album = try? await AVMetadataItem.metadataItems(
+                from: items, filteredByIdentifier: .commonIdentifierAlbumName
+            ).first?.load(.stringValue)
+            let artwork = try? await AVMetadataItem.metadataItems(
+                from: items, filteredByIdentifier: .commonIdentifierArtwork
+            ).first?.load(.dataValue)
             return AssetMetadata(title: title, artist: artist, album: album,
                                  duration: duration, artworkData: artwork)
         } catch {
@@ -140,7 +138,9 @@ final class LocalLibraryStore: ObservableObject {
     private func exportArtwork(assetURL: URL, recordID: String) async -> String? {
         let asset = AVAsset(url: assetURL)
         guard let items = try? await asset.load(.metadata),
-              let artworkItem = items.first(where: { $0.commonKey == .artwork }),
+              let artworkItem = AVMetadataItem.metadataItems(
+                from: items, filteredByIdentifier: .commonIdentifierArtwork
+              ).first,
               let data = try? await artworkItem.load(.dataValue) else { return nil }
         let coverURL = coverDirectory.appendingPathComponent("\(recordID).jpg")
         try? data.write(to: coverURL, options: .atomic)
