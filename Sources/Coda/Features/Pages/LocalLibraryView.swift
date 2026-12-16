@@ -1,8 +1,8 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// On-device audio library page. Imported files are stored in the app sandbox
-/// and played through `PlayerService` using their local file URLs.
+/// On-device audio library page. Imported folders are referenced through security-scoped
+/// bookmarks, and their files are played through `PlayerService` using the original URLs.
 struct LocalLibraryView: View {
     @StateObject private var store = LocalLibraryStore.shared
     @StateObject private var picker = FilePicker()
@@ -57,7 +57,7 @@ struct LocalLibraryView: View {
                 EmptyStateView(
                     icon: "folder",
                     title: "还没有导入本地歌曲",
-                    subtitle: "从「文件」App 选择存放歌曲的文件夹后，会在这里显示"
+                    subtitle: "从「文件」App 选择一个或多个存放歌曲的文件夹后，会在这里显示"
                 )
                 .frame(minHeight: 300)
             } else if displayedTracks.isEmpty {
@@ -146,9 +146,9 @@ struct LocalLibraryView: View {
     // MARK: - Import
 
     private func presentImport() {
-        picker.present([.folder], asCopy: false, allowsMultipleSelection: false) { result in
-            guard case .success(let urls) = result, let folderURL = urls.first else { return }
-            Task { await store.importFolder(url: folderURL) }
+        picker.present([.folder], asCopy: false, allowsMultipleSelection: true) { result in
+            guard case .success(let urls) = result, !urls.isEmpty else { return }
+            Task { await store.importFolders(urls: urls) }
         }
     }
 

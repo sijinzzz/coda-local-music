@@ -61,41 +61,50 @@ final class LocalLibraryStore: ObservableObject {
 
     // MARK: - Import
 
-    func importFolder(url: URL) async {
+    func importFolders(urls: [URL]) async {
         createDirectoriesIfNeeded()
-        let accessed = url.startAccessingSecurityScopedResource()
-        defer { if accessed { url.stopAccessingSecurityScopedResource() } }
 
-        guard let bookmarkData = makeFolderBookmark(for: url) else { return }
-        let audioURLs = audioFiles(in: url)
+        for url in urls {
+            let accessed = url.startAccessingSecurityScopedResource()
+            defer { if accessed { url.stopAccessingSecurityScopedResource() } }
 
-        for fileURL in audioURLs {
-            let relativePath = self.relativePath(of: fileURL, in: url)
-            guard !records.contains(where: { $0.relativePath == relativePath }) else { continue }
+            guard let bookmarkData = makeFolderBookmark(for: url) else { continue }
+            let audioURLs = audioFiles(in: url)
 
-            let fileExtension = fileURL.pathExtension.lowercased()
-            let metadata = await readMetadata(url: fileURL, fileExtension: fileExtension)
-            let uuid = UUID()
-            let coverPath: String? = await exportArtwork(assetURL: fileURL, recordID: uuid.uuidString)
-            let fallback = Self.splitFileName(fileURL.deletingPathExtension().lastPathComponent)
+            for fileURL in audioURLs {
+                let relativePath = self.relativePath(of: fileURL, in: url)
+                guard !records.contains(where: {
+                    $0.folderBookmarkData == bookmarkData && $0.relativePath == relativePath
+                }) else { continue }
 
-            let record = LocalTrackRecord(
-                localID: uuid.uuidString,
-                fileName: fileURL.lastPathComponent,
-                title: metadata.title ?? fallback.title,
-                artist: metadata.artist ?? fallback.artist,
-                album: metadata.album ?? "",
-                durationMS: Int(metadata.duration * 1000),
-                coverRelativePath: coverPath,
-                fileExtension: fileExtension,
-                importedAt: Date(),
-                trackID: LocalTrackRecord.makeTrackID(from: uuid),
-                folderBookmarkData: bookmarkData,
-                relativePath: relativePath
-            )
-            records.insert(record, at: 0)
+                let fileExtension = fileURL.pathExtension.lowercased()
+                let metadata = await readMetadata(url: fileURL, fileExtension: fileExtension)
+                let uuid = UUID()
+                let coverPath: String? = await exportArtwork(assetURL: fileURL, recordID: uuid.uuidString)
+                let fallback = Self.splitFileName(fileURL.deletingPathExtension().lastPathComponent)
+
+                let record = LocalTrackRecord(
+                    localID: uuid.uuidString,
+                    fileName: fileURL.lastPathComponent,
+                    title: metadata.title ?? fallback.title,
+                    artist: metadata.artist ?? fallback.artist,
+                    album: metadata.album ?? "",
+                    durationMS: Int(metadata.duration * 1000),
+                    coverRelativePath: coverPath,
+                    fileExtension: fileExtension,
+                    importedAt: Date(),
+                    trackID: LocalTrackRecord.makeTrackID(from: uuid),
+                    folderBookmarkData: bookmarkData,
+                    relativePath: relativePath
+                )
+                records.insert(record, at: 0)
+            }
         }
         persist()
+    }
+
+    func importFolder(url: URL) async {
+        await importFolders(urls: [url])
     }
 
     private func makeFolderBookmark(for folderURL: URL) -> Data? {
