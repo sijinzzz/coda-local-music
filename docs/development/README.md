@@ -6,6 +6,9 @@
 - [iOS / iPadOS 开发](../../ios/README.md)
 - [iOS / iPadOS 版本与设备差异](ios-ipados-compatibility.md)
 - [UI 布局规范](ui-layout-standard.md)
+- [云端 Mac 编译 IPA](cloud-ios-build.md)
+- [Codemagic 未签名 IPA](codemagic-unsigned-ipa.md)
+- [远程 Mac 出包步骤](remote-mac-unsigned-ipa.md)
 - [平台插件开发说明书](../../PluginSDK/GUIDE.md)
 - 历史记录：[内置平台时期的接口与接入文档](../archive/native-platforms/README.md)、[迁移说明](../archive/coda-migration.md)、[迁移验证记录](../archive/validation.md)
 
