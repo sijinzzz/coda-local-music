@@ -58,6 +58,8 @@ struct Track: Codable, Hashable, Identifiable {
     /// Sandboxed local audio file URL; nil for online/platform tracks.
     /// This field is intentionally excluded from queue Codable persistence.
     var localFileURL: URL? = nil
+    /// Sandboxed embedded cover file URL; nil for online/platform tracks.
+    var localCoverFileURL: URL? = nil
 
     /// The platform this song comes from.
     var provider: MusicProvider { platformSong.flatMap { MusicProvider(rawValue: $0.source.rawValue) } ?? .netease }

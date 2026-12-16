@@ -69,6 +69,12 @@ actor ImageCache {
         let key = url.absoluteString
         let sourceURL = url.imageSourceURL
         let requestGeneration = generation
+        if url.isFileURL {
+            guard let data = try? Data(contentsOf: url),
+                  let image = await Self.decoded(data, for: url) else { return nil }
+            store(image, url: url, fetchedAt: now(), generation: requestGeneration)
+            return image
+        }
         if let existing = inflight[key], existing.generation == requestGeneration {
             if let onCachedImage, let preview = existing.preview { await onCachedImage(preview) }
             return await existing.task.value

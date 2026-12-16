@@ -160,10 +160,11 @@ final class LocalLibraryStore: ObservableObject {
 
     func makeTrack(for record: LocalTrackRecord) -> Track {
         let url = audioFileURL(record: record)
+        let coverURL = coverURL(record: record)
         let artistName = record.artist.isEmpty ? "未知歌手" : record.artist
         let artistRef = ArtistRef(id: 0, name: artistName)
-        let albumRef = AlbumRef(id: 0, name: record.album, picUrl: nil)
-        return Track(localRecord: record, fileURL: url, artist: artistRef, album: albumRef)
+        let albumRef = AlbumRef(id: 0, name: record.album, picUrl: coverURL?.absoluteString)
+        return Track(localRecord: record, fileURL: url, coverFileURL: coverURL, artist: artistRef, album: albumRef)
     }
 
     // MARK: - Removal

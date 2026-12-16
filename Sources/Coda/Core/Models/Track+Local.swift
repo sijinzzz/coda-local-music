@@ -5,7 +5,7 @@ extension Track {
     ///
     /// `platformSong` stays nil and `localFileURL` points at the sandboxed audio
     /// file. `PlayerService` handles that file before any online source lookup.
-    init(localRecord: LocalTrackRecord, fileURL: URL, artist: ArtistRef, album: AlbumRef) {
+    init(localRecord: LocalTrackRecord, fileURL: URL, coverFileURL: URL?, artist: ArtistRef, album: AlbumRef) {
         self.id = localRecord.trackID
         self.name = localRecord.title
         self.platformSong = nil
@@ -22,5 +22,6 @@ extension Track {
         self.isCloud = false
         self.embeddedPrivilege = nil
         self.localFileURL = fileURL
+        self.localCoverFileURL = coverFileURL
     }
 }

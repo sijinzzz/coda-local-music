@@ -12,6 +12,7 @@ struct LocalLibraryView: View {
 
     @State private var filter = ""
     @State private var sort: MusicLibrarySort = .original
+    @State private var showCloudDrive = false
 
     private var tracks: [Track] {
         let filtered = store.records.filter { record in
@@ -82,6 +83,14 @@ struct LocalLibraryView: View {
             await store.start()
         }
         .toolbar {
+            ToolbarItem(placement: .secondaryAction) {
+                Button {
+                    showCloudDrive = true
+                } label: {
+                    Label("网盘", systemImage: "cloud")
+                }
+                .accessibilityIdentifier("open-cloud-drive-hub")
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button {
                     presentImport()
@@ -90,6 +99,9 @@ struct LocalLibraryView: View {
                 }
                 .accessibilityIdentifier("import-local-files")
             }
+        }
+        .sheet(isPresented: $showCloudDrive) {
+            CloudDriveHubView()
         }
         .filePickerHost(picker)
         .task { await store.start() }
