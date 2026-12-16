@@ -157,6 +157,7 @@ private struct PlaybackWidgetView: View {
     private var state: PlaybackState? { entry.state }
     private var title: String { state?.title ?? "" }
     private var artist: String { state?.artist ?? "" }
+    private let openURL = URL(string: "codalocal://open")!
 
     var body: some View {
         ZStack {
@@ -194,7 +195,6 @@ private struct PlaybackWidgetView: View {
             .padding(.vertical, 14)
         }
         .padding(14)
-        .widgetURL(URL(string: "codalocal://open"))
     }
 
     private var backgroundLayer: some View {
@@ -221,23 +221,28 @@ private struct PlaybackWidgetView: View {
 
     @ViewBuilder
     private var coverView: some View {
-        if let coverImage {
-            Image(platformImage: coverImage)
-                .resizable()
-                .aspectRatio(contentMode: .fill)
-                .frame(width: 92, height: 92)
-                .clipShape(RoundedRectangle(cornerRadius: 14))
-                .shadow(color: .black.opacity(0.35), radius: 8, x: 0, y: 4)
-        } else {
-            RoundedRectangle(cornerRadius: 14)
-                .fill(.white.opacity(0.12))
-                .frame(width: 92, height: 92)
-                .overlay {
-                    Image(systemName: "music.note")
-                        .font(.title)
-                        .foregroundStyle(.white.opacity(0.55))
+        Link(destination: openURL) {
+            Group {
+                if let coverImage {
+                    Image(platformImage: coverImage)
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                        .frame(width: 92, height: 92)
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                        .shadow(color: .black.opacity(0.35), radius: 8, x: 0, y: 4)
+                } else {
+                    RoundedRectangle(cornerRadius: 14)
+                        .fill(.white.opacity(0.12))
+                        .frame(width: 92, height: 92)
+                        .overlay {
+                            Image(systemName: "music.note")
+                                .font(.title)
+                                .foregroundStyle(.white.opacity(0.55))
+                        }
                 }
+            }
         }
+        .buttonStyle(.plain)
     }
 
     private func loadCover() {

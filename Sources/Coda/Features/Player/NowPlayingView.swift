@@ -389,6 +389,22 @@ struct NowPlayingView: View {
         !showsSingleColumnLyrics && iPadPanel == .lyrics && playlistTrack == nil
     }
 
+    /// Horizontal swipe switches between the large cover and the lyrics page.
+    private var coverLyricsSwipe: some Gesture {
+        DragGesture(minimumDistance: 24, coordinateSpace: .local)
+            .onEnded { value in
+                guard iPadPanel == .lyrics, playlistTrack == nil else { return }
+                let dx = value.translation.width
+                guard abs(dx) > 50 else { return }
+                var transaction = Transaction(animation: nil)
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    // Swipe right returns to the cover; swipe left opens lyrics.
+                    showsSingleColumnLyrics = dx > 0 ? false : true
+                }
+            }
+    }
+
     /// The playback controls float over the lyrics and fade out after 3s of
     /// inactivity while playing. Shared by iPhone portrait and landscape.
     private func portraitControlsAutoHide<Content: View>(_ content: Content, showsArtwork: Bool) -> some View {
@@ -522,6 +538,7 @@ struct NowPlayingView: View {
             .accessibilityHidden(showsFullControls && portraitControlsCollapsed)
         }
         .frame(width: width)
+        .simultaneousGesture(coverLyricsSwipe)
         .background {
             portraitArtworkContent(width: width, measuresArtwork: true)
                 .hidden()
@@ -788,27 +805,8 @@ struct NowPlayingView: View {
                     iPadPanel = iPadPanel == .queue && playlistTrack == nil ? .lyrics : .queue
                     playlistTrack = nil
                 }
-                iPadPanelButton("quote.bubble", label: "歌词",
-                                selected: iPadPanel == .lyrics && playlistTrack == nil
-                                    && (!allowsArtwork || showsSingleColumnLyrics)) {
-                    // Only the resident page layers animate. Do not propagate
-                    // a layout animation into the lyric glyphs or volume slider.
-                    var transaction = Transaction(animation: nil)
-                    transaction.disablesAnimations = true
-                    withTransaction(transaction) {
-                        portraitControlsCollapsed = false
-                    }
-                    if allowsArtwork {
-                        showsSingleColumnLyrics = iPadPanel == .lyrics && playlistTrack == nil
-                            ? !showsSingleColumnLyrics : true
-                    }
-                    playlistTrack = nil
-                    iPadPanel = .lyrics
-                }
-                .accessibilityValue(iPadPanel == .lyrics && playlistTrack == nil
-                    && (!allowsArtwork || showsSingleColumnLyrics) ? "已显示" : "已收起")
-                .accessibilityHint(allowsArtwork ? "切换歌词与大封面" : "显示歌词")
-                .accessibilityIdentifier("portraitLyricsToggle")
+                // The cover/lyrics toggle uses a horizontal swipe instead of a
+                // dedicated button; see `coverLyricsSwipe` below.
             }
             .fixedSize(horizontal: true, vertical: false)
         }
