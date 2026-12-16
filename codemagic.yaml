@@ -41,7 +41,7 @@ workflows:
           fi
           bash Scripts/build-ios-ipa.sh
         # The build script regenerates ios/CodaIOS.xcodeproj from project.yml,
-        # then compiles the app target and embedded widget extension.
+        # then compiles the app target.
 
 
     artifacts:

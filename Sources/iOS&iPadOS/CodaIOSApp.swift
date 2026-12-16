@@ -7,12 +7,7 @@ struct CodaIOSApp: App {
     var body: some Scene {
         WindowGroup {
             IOSMainWindow()
-                .onOpenURL(perform: handleWidgetDeepLink)
         }
-    }
-
-    private func handleWidgetDeepLink(_ url: URL) {
-        WidgetDeepLinkHandler.handle(url)
     }
 }
 

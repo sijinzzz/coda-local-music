@@ -870,15 +870,6 @@ public struct IOSMainWindow: View {
             .modifier(AddToPlaylistPresentation())
             .environmentObject(player)
             .environmentObject(account)
-            .onReceive(player.$currentTrack) { track in
-                WidgetPlaybackStore.shared.publish(track: track, isPlaying: player.isPlaying)
-            }
-            .onReceive(player.$isPlaying) { playing in
-                WidgetPlaybackStore.shared.publish(track: player.currentTrack, isPlaying: playing)
-            }
-            .onAppear {
-                WidgetPlaybackStore.shared.publish(track: player.currentTrack, isPlaying: player.isPlaying)
-            }
         .onChange(of: account.sessionRevision) { _ in
             homePath = []; searchPath = []; libraryPath = []; localPath = []; iPadPath = []
         }
