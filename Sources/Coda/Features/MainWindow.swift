@@ -846,6 +846,8 @@ struct MainWindow: View {
                 openShortcut(.library(.cloud))
             case .downloaded:
                 openShortcut(.library(.downloaded))
+            case .localFiles:
+                pushOnActiveTab(.localFiles)
             case .playlist(let id):
                 pushOnActiveTab(.playlist(id))
             case .daily:
@@ -1268,6 +1270,8 @@ struct SidebarDestinationView: View {
             CollectionsView()
         case .cloud:
             CloudView()
+        case .localFiles:
+            LocalLibraryView()
         case .playlist(let id):
             PlaylistDetailView(playlistID: id, onDeleted: onPlaylistDeleted)
                 .id(id)

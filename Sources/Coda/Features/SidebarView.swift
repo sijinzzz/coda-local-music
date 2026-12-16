@@ -40,6 +40,7 @@ struct SidebarView: View {
             if !aggregateMode.hasLibrary {
                 SidebarSection {
                     row(.downloaded, title: "我的下载", icon: NavigationSymbol.downloads)
+                    row(.localFiles, title: "本地文件", icon: "folder.fill")
                     row(.recents, title: "最近播放", icon: "clock.fill")
                     if aggregateMode.hasCloud {
                         row(.cloud, title: "音乐云盘", icon: "icloud.fill")
@@ -62,6 +63,7 @@ struct SidebarView: View {
                         row(.cloud, title: "音乐云盘", icon: "icloud.fill")
                     }
                     row(.downloaded, title: "我的下载", icon: NavigationSymbol.downloads)
+                    row(.localFiles, title: "本地文件", icon: "folder.fill")
                 } header: {
                     sectionTitle("我的")
                 }

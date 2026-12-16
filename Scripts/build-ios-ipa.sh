@@ -23,6 +23,8 @@ xcodebuild \
   -configuration Release \
   -destination 'generic/platform=iOS' \
   -derivedDataPath "$DERIVED" \
+  PRODUCT_BUNDLE_IDENTIFIER="wow.caicai.coda.local" \
+  INFOPLIST_KEY_CFBundleDisplayName="Coda 本地" \
   CODE_SIGNING_ALLOWED=NO \
   CODE_SIGN_REQUIRED=NO \
   CODE_SIGN_IDENTITY="" \
@@ -40,7 +42,7 @@ STAGE="$(mktemp -d)"
 mkdir -p "$STAGE/Payload"
 cp -R "$APP_PATH" "$STAGE/Payload/"
 
-IPA="$OUT_DIR/CodaIOS-unsigned-${VERSION}.ipa"
+IPA="$OUT_DIR/CodaLocal-unsigned-${VERSION}.ipa"
 ( cd "$STAGE" && zip -rq "$IPA" Payload )
 
 echo "Built IPA: $IPA"

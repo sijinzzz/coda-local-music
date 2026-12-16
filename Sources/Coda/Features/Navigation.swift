@@ -142,6 +142,7 @@ enum SidebarItem: Hashable {
     case recents
     case collections
     case cloud
+    case localFiles
     case playlist(Int)
 }
 
@@ -165,6 +166,7 @@ enum Destination: Hashable {
     case collections
     case librarySection(LibrarySection)
     case cloud
+    case localFiles
     case search(String)
     case searchKind(SearchKindRoute)
     case qqBrowse(QQMusicBrowseKind)
@@ -290,6 +292,8 @@ struct DestinationsModifier: ViewModifier {
             LibrarySectionView(section: section)
         case .cloud:
             CloudView()
+        case .localFiles:
+            LocalLibraryView()
         case .search(let query):
             SearchView(query: query)
         case .searchKind(let route):

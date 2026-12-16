@@ -1,0 +1,26 @@
+import Foundation
+
+extension Track {
+    /// Construct a playable track from a local-library record.
+    ///
+    /// `platformSong` stays nil and `localFileURL` points at the sandboxed audio
+    /// file. `PlayerService` handles that file before any online source lookup.
+    init(localRecord: LocalTrackRecord, fileURL: URL, artist: ArtistRef, album: AlbumRef) {
+        self.id = localRecord.trackID
+        self.name = localRecord.title
+        self.platformSong = nil
+        self.artists = [artist]
+        self.album = album
+        self.durationMS = localRecord.durationMS
+        self.alias = []
+        self.transNames = []
+        self.fee = 0
+        self.mvID = 0
+        self.trackNo = 0
+        self.disc = nil
+        self.noCopyright = false
+        self.isCloud = false
+        self.embeddedPrivilege = nil
+        self.localFileURL = fileURL
+    }
+}

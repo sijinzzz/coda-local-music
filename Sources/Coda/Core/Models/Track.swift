@@ -55,6 +55,9 @@ struct Track: Codable, Hashable, Identifiable {
     let isCloud: Bool
     /// Some endpoints (cloudsearch, FM) embed the privilege in the track itself.
     let embeddedPrivilege: TrackPrivilege?
+    /// Sandboxed local audio file URL; nil for online/platform tracks.
+    /// This field is intentionally excluded from queue Codable persistence.
+    var localFileURL: URL? = nil
 
     /// The platform this song comes from.
     var provider: MusicProvider { platformSong.flatMap { MusicProvider(rawValue: $0.source.rawValue) } ?? .netease }

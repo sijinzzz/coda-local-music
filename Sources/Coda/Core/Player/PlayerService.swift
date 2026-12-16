@@ -1644,6 +1644,14 @@ final class PlayerService: ObservableObject {
                                 resumeAt: TimeInterval = 0) async {
         let goal = QualityRace.Goal.current
         let cacheEnabled = SettingsManager.shared.enableAudioCache && !skipsLocalCopies
+
+        // Imported local files bypass OfflineStore and online source resolution.
+        if let localURL = track.localFileURL,
+           FileManager.default.fileExists(atPath: localURL.path) {
+            await playLocalFile(localURL, for: track, generation: generation, resumeAt: resumeAt)
+            return
+        }
+
         // A stream found by a fresh resolution is the best the sources had
         // for the goal; one found after a source failed may not be.
         streamOrigin = AudioCacheOrigin(bestFor: attempts.excluded.isEmpty ? goal : nil)
@@ -2736,6 +2744,15 @@ final class PlayerService: ObservableObject {
                                        offlineLease: lease, resumeAt: resumeAt)
     }
 
+    /// Play a sandboxed imported file directly, without retaining a cache or offline lease.
+    private func playLocalFile(_ url: URL, for track: Track, generation: Int,
+                               resumeAt: TimeInterval = 0) async {
+        servedQishuiQualityOption = nil
+        servedQuality = AudioQualityCheck.localLevel(url: url, reported: nil)
+        _ = await installResolvedAsset(AVURLAsset(url: url), for: track, generation: generation,
+                                       durationMS: track.durationMS, resumeAt: resumeAt)
+    }
+
     /// The stream died for lack of network. A download of the same song picks
     /// up where it stopped; otherwise the song is reported or skipped.
     private func handleConnectivityItemFailure(track: Track, generation: Int) {
@@ -2861,11 +2878,14 @@ final class PlayerService: ObservableObject {
     private func scrobbleStartIfNeeded() {
         guard let track = currentTrack else { return }
         localHistory.begin(track)
-        if !isTrial { cloudHistoryReporter.begin(track) }
+        let isLocalFile = track.localFileURL != nil
+        if !isTrial, !isLocalFile { cloudHistoryReporter.begin(track) }
         let report = PlaybackReport(track: track, position: engine.currentPlaybackTime ?? progress,
                                     sourceID: source.sourceID > 0 ? source.sourceID : track.album.id,
                                     quality: servedQuality, bitrate: reportingBitrate)
-        for reporter in platformReporters { reporter.begin(report) }
+        if !isLocalFile {
+            for reporter in platformReporters { reporter.begin(report) }
+        }
     }
 
     private func scrobbleIfNeeded(completed: Bool) {
