@@ -21,7 +21,7 @@ extension Image {
 }
 
 extension PlatformImage {
-    init?(data: Data) {
+    convenience init?(data: Data) {
         #if canImport(UIKit)
         self.init(data: data)
         #else
