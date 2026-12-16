@@ -24,9 +24,9 @@ struct WidgetPlaybackState: Codable, Equatable {
 final class WidgetPlaybackStore {
     static let shared = WidgetPlaybackStore()
 
-    static let groupIdentifier = "group.wow.caicai.coda.local"
-    private static let stateKey = "widget.playback-state.v1"
-    private static let coverDirectoryName = "WidgetCovers"
+    nonisolated static let groupIdentifier = "group.wow.caicai.coda.local"
+    private nonisolated static let stateKey = "widget.playback-state.v1"
+    private nonisolated static let coverDirectoryName = "WidgetCovers"
 
     private var defaults: UserDefaults? { UserDefaults(suiteName: Self.groupIdentifier) }
 
@@ -40,8 +40,8 @@ final class WidgetPlaybackStore {
         let state = WidgetPlaybackState(
             title: track.name,
             artist: track.artistNames,
-            coverFileURL: coverURL?.fileURL?.absoluteString,
-            coverRemoteURL: coverURL?.remoteURL,
+            coverFileURL: coverURL.fileURL?.absoluteString,
+            coverRemoteURL: coverURL.remoteURL,
             isPlaying: isPlaying,
             updatedAt: Date()
         )
@@ -91,6 +91,7 @@ final class WidgetPlaybackStore {
     }
 }
 
+@MainActor
 public enum WidgetDeepLinkHandler {
     public static func handle(_ url: URL) {
         guard url.scheme == "codalocal" else { return }
