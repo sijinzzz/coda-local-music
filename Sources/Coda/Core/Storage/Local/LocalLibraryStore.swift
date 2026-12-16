@@ -108,8 +108,13 @@ final class LocalLibraryStore: ObservableObject {
     }
 
     private func makeFolderBookmark(for folderURL: URL) -> Data? {
+        #if os(macOS)
+        let options: URL.BookmarkCreationOptions = .withSecurityScope
+        #else
+        let options: URL.BookmarkCreationOptions = .minimalBookmark
+        #endif
         try? folderURL.bookmarkData(
-            options: .withSecurityScope,
+            options: options,
             includingResourceValuesForKeys: nil,
             relativeTo: nil
         )
@@ -222,12 +227,17 @@ final class LocalLibraryStore: ObservableObject {
         guard let bookmarkData = record.folderBookmarkData,
               let relativePath = record.relativePath else { return nil }
 
+        #if os(macOS)
+        let resolutionOptions: URL.BookmarkResolutionOptions = [.withSecurityScope, .withoutUI]
+        #else
+        let resolutionOptions: URL.BookmarkResolutionOptions = .withoutUI
+        #endif
         var isStale = false
         guard let folderURL = try? URL(
             resolvingBookmarkData: bookmarkData,
-            bookmarkDataIsStale: &isStale,
-            options: .withSecurityScope,
-            relativeTo: nil
+            options: resolutionOptions,
+            relativeTo: nil,
+            bookmarkDataIsStale: &isStale
         ) else { return nil }
         guard folderURL.startAccessingSecurityScopedResource() else { return nil }
 
