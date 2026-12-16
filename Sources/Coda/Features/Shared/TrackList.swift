@@ -574,6 +574,10 @@ struct TrackRow: View {
                     }
                 }
             }
+        } else if let onRemoved {
+            Button("从本地删除", role: .destructive) {
+                onRemoved()
+            }
         }
         #if os(macOS)
         if !account.isLiked(track.id), let onRecommendationReduced {

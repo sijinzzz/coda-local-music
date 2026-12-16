@@ -59,46 +59,67 @@ final class LocalLibraryStore: ObservableObject {
     // MARK: - Import
 
     func importFiles(urls: [URL]) async {
+        createDirectoriesIfNeeded()
         for url in urls {
             await importOne(url: url)
         }
         persist()
     }
 
-    private func importOne(url: URL) async {
-        let ext = url.pathExtension.lowercased()
-        guard Self.supportedExtensions.contains(ext) else { return }
+    private struct PreparedImport: Sendable {
+        let hash: String
+        let fileURL: URL
+        let fallbackName: String
+        let fileExtension: String
+    }
 
+    private func importOne(url: URL) async {
         let accessed = url.startAccessingSecurityScopedResource()
         defer { if accessed { url.stopAccessingSecurityScopedResource() } }
 
-        guard let data = try? Data(contentsOf: url) else { return }
-        let hash = LocalTrackRecord.sha256Hex(of: data)
-        guard !records.contains(where: { $0.fileHash == hash }) else { return }
+        guard let prepared = await Self.prepareImport(url: url, libraryDirectory: libraryDirectory) else { return }
+        guard !records.contains(where: { $0.fileHash == prepared.hash }) else { return }
 
-        let fileURL = libraryDirectory.appendingPathComponent("\(hash).\(ext)")
-        try? data.write(to: fileURL, options: .atomic)
-
-        let metadata = await readMetadata(url: fileURL, fileExtension: ext)
+        let metadata = await readMetadata(url: prepared.fileURL, fileExtension: prepared.fileExtension)
         let uuid = UUID()
-        let coverPath: String? = await exportArtwork(assetURL: fileURL, recordID: uuid.uuidString)
-        let fallbackName = url.deletingPathExtension().lastPathComponent
-        let fallback = Self.splitFileName(fallbackName)
+        let coverPath: String? = await exportArtwork(assetURL: prepared.fileURL, recordID: uuid.uuidString)
+        let fallback = Self.splitFileName(prepared.fallbackName)
 
         let record = LocalTrackRecord(
             localID: uuid.uuidString,
-            fileHash: hash,
-            fileName: fileURL.lastPathComponent,
+            fileHash: prepared.hash,
+            fileName: prepared.fileURL.lastPathComponent,
             title: metadata.title ?? fallback.title,
             artist: metadata.artist ?? fallback.artist,
             album: metadata.album ?? "",
             durationMS: Int(metadata.duration * 1000),
             coverRelativePath: coverPath,
-            fileExtension: ext,
+            fileExtension: prepared.fileExtension,
             importedAt: Date(),
             trackID: LocalTrackRecord.makeTrackID(from: uuid)
         )
         records.insert(record, at: 0)
+    }
+
+    private static func prepareImport(url: URL, libraryDirectory: URL) async -> PreparedImport? {
+        await Task.detached {
+            let ext = url.pathExtension.lowercased()
+            guard Self.supportedExtensions.contains(ext) else { return nil }
+            guard let data = try? Data(contentsOf: url) else { return nil }
+            let hash = LocalTrackRecord.sha256Hex(of: data)
+            let fileURL = libraryDirectory.appendingPathComponent("\(hash).\(ext)")
+            do {
+                try data.write(to: fileURL, options: .atomic)
+            } catch {
+                return nil
+            }
+            return PreparedImport(
+                hash: hash,
+                fileURL: fileURL,
+                fallbackName: url.deletingPathExtension().lastPathComponent,
+                fileExtension: ext
+            )
+        }.value
     }
 
     // MARK: - Metadata
@@ -184,6 +205,14 @@ final class LocalLibraryStore: ObservableObject {
     func remove(matching fileURL: URL) {
         guard let record = records.first(where: { audioFileURL(record: $0) == fileURL }) else { return }
         remove(localID: record.localID)
+    }
+
+    func remove(trackIDs: Set<Int>) {
+        guard !trackIDs.isEmpty else { return }
+        let matching = records.filter { trackIDs.contains($0.trackID) }
+        for record in matching {
+            remove(localID: record.localID)
+        }
     }
 
     func audioFileURL(record: LocalTrackRecord) -> URL {

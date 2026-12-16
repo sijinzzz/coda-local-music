@@ -13,6 +13,11 @@ struct LocalLibraryView: View {
     @State private var filter = ""
     @State private var sort: MusicLibrarySort = .original
     @State private var showCloudDrive = false
+    @State private var isSelecting = false
+    @State private var selectedIDs: Set<Int> = []
+    @State private var confirmRemoval = false
+    @State private var pendingRemoval: Set<Int> = []
+    @State private var isRemoving = false
 
     private var tracks: [Track] {
         let filtered = store.records.filter { record in
@@ -30,14 +35,22 @@ struct LocalLibraryView: View {
 
     var body: some View {
         SongCollectionSplitPage {
-            MusicLibraryHeader(
-                title: "本地文件",
-                icon: "folder.fill",
-                tracks: tracks,
-                filter: $filter,
-                sort: $sort
-            ) {
-                playAll()
+            if isSelecting && phoneLayout.isEnabled {
+                selectionHeader(tracks: displayedTracks)
+            } else {
+                MusicLibraryHeader(
+                    title: "本地文件",
+                    icon: "folder.fill",
+                    tracks: tracks,
+                    filter: $filter,
+                    sort: $sort,
+                    selectDownloads: {
+                        selectedIDs = []
+                        isSelecting = true
+                    }
+                ) {
+                    playAll()
+                }
             }
         } content: {
             if tracks.isEmpty {
@@ -57,13 +70,16 @@ struct LocalLibraryView: View {
             } else {
                 MusicTrackPanel(
                     tracks: displayedTracks,
+                    rowIDs: displayedTracks.map { $0.localFileURL?.absoluteString ?? String($0.id) },
                     source: .none,
                     showsLikeButton: false,
+                    selection: isSelecting ? $selectedIDs : nil,
                     onRemoved: { track in
                         guard let localURL = track.localFileURL else { return }
                         store.remove(matching: localURL)
                     }
                 )
+                .disabled(isRemoving)
             }
         }
         .phoneCoverFlow(
@@ -83,6 +99,16 @@ struct LocalLibraryView: View {
             await store.start()
         }
         .toolbar {
+            if !trackLayout.usesPanel || isSelecting {
+                ToolbarItem(placement: .secondaryAction) {
+                    Button(isSelecting ? "完成" : "选择") {
+                        selectedIDs = []
+                        isSelecting.toggle()
+                    }
+                    .disabled(isRemoving || (!isSelecting && displayedTracks.isEmpty))
+                    .accessibilityIdentifier("select-local-tracks")
+                }
+            }
             ToolbarItem(placement: .secondaryAction) {
                 Button {
                     showCloudDrive = true
@@ -99,6 +125,16 @@ struct LocalLibraryView: View {
                 }
                 .accessibilityIdentifier("import-local-files")
             }
+        }
+        .onChange(of: displayedTracks.map(\.id)) { ids in
+            selectedIDs.formIntersection(ids)
+            if ids.isEmpty { isSelecting = false }
+        }
+        .alert("移除所选的 \(pendingRemoval.count) 首本地歌曲？", isPresented: $confirmRemoval) {
+            Button("移除歌曲", role: .destructive) { removeSelection() }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("将同时删除 App 沙盒内的音频文件和封面。")
         }
         .sheet(isPresented: $showCloudDrive) {
             CloudDriveHubView()
@@ -121,5 +157,53 @@ struct LocalLibraryView: View {
     private func playAll() {
         guard !displayedTracks.isEmpty else { return }
         player.play(tracks: displayedTracks, source: .none)
+    }
+
+    // MARK: - Selection
+
+    private func selectionHeader(tracks: [Track]) -> some View {
+        HStack(spacing: Theme.Spacing.control) {
+            Text("已选择 \(selectedIDs.count) 首")
+                .font(Theme.Typography.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            let ids = Set(tracks.map(\.id))
+            let allSelected = !ids.isEmpty && ids.isSubset(of: selectedIDs)
+            Button(allSelected ? "取消全选" : "全选") {
+                selectedIDs = allSelected ? [] : ids
+            }
+            .accessibilityIdentifier("select-all-local-tracks")
+            Button("移除歌曲", role: .destructive) {
+                pendingRemoval = selectedIDs.intersection(ids)
+                confirmRemoval = true
+            }
+            .disabled(selectedIDs.isEmpty)
+            .accessibilityIdentifier("remove-selected-local-tracks")
+            if !phoneLayout.isEnabled {
+                Button("完成") {
+                    selectedIDs = []
+                    isSelecting = false
+                }
+                .accessibilityIdentifier("finish-select-local-tracks")
+            }
+        }
+        .font(Theme.Typography.body.weight(.medium))
+        .buttonStyle(.borderless)
+        .disabled(isRemoving)
+        .padding(.horizontal, Theme.Layout.contentInset)
+        .pageHeaderTopPadding(Theme.Spacing.control)
+    }
+
+    private func removeSelection() {
+        let ids = pendingRemoval
+        guard !ids.isEmpty else { return }
+        isRemoving = true
+        Task {
+            defer { isRemoving = false }
+            store.remove(trackIDs: ids)
+            selectedIDs.subtract(ids)
+            pendingRemoval = []
+        }
     }
 }
