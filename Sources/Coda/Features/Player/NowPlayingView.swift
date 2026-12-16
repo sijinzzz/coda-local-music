@@ -341,6 +341,7 @@ struct NowPlayingView: View {
     private func playbackControls<Utility: View>(width: CGFloat, animated: Bool = false,
                                                  metrics: ControlMetrics? = nil,
                                                  showsVolume: Bool = true,
+                                                 showsOrderControls: Bool = true,
                                                  @ViewBuilder utility: () -> Utility) -> some View {
         let metrics = metrics ?? ControlMetrics(width: width)
         return VStack(spacing: 0) {
@@ -350,7 +351,8 @@ struct NowPlayingView: View {
             }
             Color.clear.frame(height: metrics.progressGap)
             controlLayer(animated: animated, offset: 165, showDelay: 0.05, hideDelay: 0.05) {
-                PlayerTransportControls(width: width, height: metrics.transportHeight)
+                PlayerTransportControls(width: width, height: metrics.transportHeight,
+                                        showsOrderControls: showsOrderControls)
             }
             Color.clear.frame(height: metrics.transportGap)
             if showsVolume {
@@ -745,7 +747,8 @@ struct NowPlayingView: View {
     private func portraitPlaybackControls(width: CGFloat, allowsArtwork: Bool,
                                           metrics: ControlMetrics? = nil) -> some View {
         let controlsWidth = portraitControlsWidth(availableWidth: width)
-        return playbackControls(width: controlsWidth, animated: true, metrics: metrics, showsVolume: false) {
+        return playbackControls(width: controlsWidth, animated: true, metrics: metrics,
+                                showsVolume: false, showsOrderControls: false) {
             portraitUtilityBar(allowsArtwork: allowsArtwork)
         }
         .background {
@@ -823,9 +826,28 @@ struct NowPlayingView: View {
     }
 
     private func portraitUtilityBar(allowsArtwork: Bool) -> some View {
-        HStack(spacing: 0) {
+        let repeatIcon = player.repeatMode == .one ? "repeat.1" : "repeat"
+        return HStack(spacing: 0) {
             CurrentPlaybackDeviceButton()
                 .layoutPriority(-1)
+            Spacer(minLength: 12)
+            HStack(spacing: 2) {
+                if player.isFMMode {
+                    iPadPanelButton("trash", label: "不喜欢", selected: false) {
+                        player.fmTrash()
+                    }
+                } else {
+                    iPadPanelButton("shuffle", label: "随机播放", selected: player.shuffleEnabled) {
+                        player.toggleShuffle()
+                    }
+                }
+                iPadPanelButton(repeatIcon, label: "循环模式", selected: player.repeatMode != .off) {
+                    player.cycleRepeatMode()
+                }
+            }
+            .padding(4)
+            .background(Capsule().fill(.white.opacity(0.08)))
+            .disabled(player.currentTrack == nil)
             Spacer(minLength: 12)
             HStack(spacing: Theme.Spacing.small) {
                 iPadPanelButton("text.bubble", label: "歌曲评论", selected: iPadPanel == .comments && playlistTrack == nil) {
