@@ -118,6 +118,9 @@ struct LibraryView: View {
         extras.append(LibraryShortcut(title: String(localized: "听歌报告"), icon: "chart.pie") {
             openPhoneShortcut(.listeningReport, requiresLogin: false)
         })
+        extras.append(LibraryShortcut(title: String(localized: "本地文件"), icon: "folder.fill") {
+            openPhoneShortcut(.localFiles, requiresLogin: false)
+        })
         return extras
     }
 }

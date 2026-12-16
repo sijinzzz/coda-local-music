@@ -53,6 +53,7 @@ final class LocalLibraryStore: ObservableObject {
     private func createDirectoriesIfNeeded() {
         try? fileManager.createDirectory(at: libraryDirectory, withIntermediateDirectories: true)
         try? fileManager.createDirectory(at: coverDirectory, withIntermediateDirectories: true)
+        try? fileManager.createDirectory(at: metadataFile.deletingLastPathComponent(), withIntermediateDirectories: true)
     }
 
     // MARK: - Import
