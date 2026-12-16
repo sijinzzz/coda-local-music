@@ -38,6 +38,12 @@ CODE_SIGN_ENTITLEMENTS=""
 5. 选择 workflow `Coda iOS unsigned IPA`（ID：`ios-unsigned-ipa`）。
 6. 点击 **Start new build** 手动触发一次。
 
+注意：
+
+- 手动启动构建不要求配置 Webhook；Webhook 只用于 push / PR 自动触发。
+- 如果仓库在 Codemagic 列表里看不到，去 GitHub 的 Applications 授权页面，把 `sijinzzz/coda-local-music` 的访问权限打开。
+- 分支匹配使用 `main`，且配置了 `include: true`；仓库默认分支也必须是 `main`。
+
 ## 4. 成功后下载 IPA
 
 构建成功后，在 Codemagic 构建页面的 **Artifacts** 区域下载：
@@ -48,14 +54,30 @@ build/ios-ipa/CodaIOS-unsigned-<版本号>.ipa
 
 把 IPA 拷到 Windows，再用 Sideloadly 连接 iPhone、填写免费 Apple ID 完成侧载。
 
-## 5. 失败时看哪里
+## 5. 接入与构建排错
+
+### 5.1 Codemagic 识别不到流水线
+
+依次核对：
+
+1. `codemagic.yaml` 必须在仓库根目录，不能放在 `docs/` 或 `.github/` 下。
+2. 当前选择的分支是 `main`，且 `main` 上已经推送最新提交。
+3. 仓库选择正确：`sijinzzz/coda-local-music`，不要选成旧的 `sijinzzz/Coda`。
+4. Workflow ID 是 `ios-unsigned-ipa`，界面显示名称是 `Coda iOS unsigned IPA`。
+5. `branch_patterns` 中 `pattern: main` 必须带 `include: true`，否则分支可能被排除。
+
+### 5.2 构建启动后看日志
 
 Codemagic 构建日志按顺序检查：
 
-1. **Show Xcode and Swift toolchain**：确认云端 Mac 上 Xcode、Swift 版本可用。
+1. **Show build directory and toolchain**：确认克隆目录、Xcode、Swift 版本可用。
 2. **Build unsigned iOS IPA**：这里是 `xcodebuild` 编译和打包日志。
 3. 如果 `CodaIOS.app` 未找到，说明 Scheme、Workspace 或编译目标有问题。
 4. 如果出现 Swift 类型、引用、Target 归属错误，才是源码编译问题，需要根据日志修改工程。
+
+### 5.3 还没开始编译就排队
+
+如果界面一直显示等待构建机、没有进入工具chain步骤，属于 Codemagic 云端 Mac 容量排队；这和 GitHub Actions runner 未分配是同类问题，不是源码报错。此时可稍后重试，或改用 Bitrise / 远程 Mac。
 
 ## 6. 与 GitHub Actions 的关系
 
