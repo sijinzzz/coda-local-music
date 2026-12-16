@@ -35,7 +35,7 @@ CODE_SIGN_ENTITLEMENTS=""
 2. 进入 **Applications → Add application**，选择 GitHub 仓库 `sijinzzz/coda-local-music`。
 3. 项目类型选择原生 iOS / Native iOS。
 4. 选择 `main` 分支，点击扫描配置文件；Codemagic 应识别到根目录的 `codemagic.yaml`。
-5. 选择 workflow `Coda iOS unsigned IPA`（ID：`ios-unsigned-ipa`）。
+5. 选择 workflow `Coda Local iOS unsigned IPA`（ID：`ios-unsigned-ipa`）。
 6. 点击 **Start new build** 手动触发一次。
 
 注意：
@@ -49,7 +49,7 @@ CODE_SIGN_ENTITLEMENTS=""
 构建成功后，在 Codemagic 构建页面的 **Artifacts** 区域下载：
 
 ```text
-build/ios-ipa/CodaIOS-unsigned-<版本号>.ipa
+build/ios-ipa/CodaLocal-unsigned-<版本号>.ipa
 ```
 
 把 IPA 拷到 Windows，再用 Sideloadly 连接 iPhone、填写免费 Apple ID 完成侧载。
@@ -63,7 +63,7 @@ build/ios-ipa/CodaIOS-unsigned-<版本号>.ipa
 1. `codemagic.yaml` 必须在仓库根目录，不能放在 `docs/` 或 `.github/` 下。
 2. 当前选择的分支是 `main`，且 `main` 上已经推送最新提交。
 3. 仓库选择正确：`sijinzzz/coda-local-music`，不要选成旧的 `sijinzzz/Coda`。
-4. Workflow ID 是 `ios-unsigned-ipa`，界面显示名称是 `Coda iOS unsigned IPA`。
+4. Workflow ID 是 `ios-unsigned-ipa`，界面显示名称是 `Coda Local iOS unsigned IPA`。
 5. `branch_patterns` 中 `pattern: main` 必须带 `include: true`，否则分支可能被排除。
 
 ### 5.2 构建启动后看日志
@@ -85,8 +85,9 @@ Codemagic 构建日志按顺序检查：
 - 如果 Codemagic 也长时间排队，说明云端 Mac 资源仍然紧张，下一步可换成 Bitrise 等其他移动 CI，或租小时级远程 Mac。
 - Linux 或 Windows 本地不能可靠编译这套 SwiftUI iOS App；没有必要再尝试 APK 转 IPA。
 
-## 7. 首次排查顺序
+## 7. 当前构建排查顺序
 
-1. 先跑当前上游基线，确认 Codemagic 的 Mac 能完成编译和打包。
-2. 基线出包后，再把 `LocalLibraryDraft-v2/` 中的本地音乐库草稿接入正式 `Sources` 目录。
-3. 第二次云端构建再处理本地库相关的编译报错。
+1. 确认远程 `main` 分支是本地库提交；当前提交包含独立 Bundle ID、显示名称和 `Sources/Coda` 下的本地库源码。
+2. 在 Codemagic 选择仓库 `sijinzzz/coda-local-music`、`main` 分支和 workflow `ios-unsigned-ipa`，手动启动构建。
+3. 先看工具链步骤是否正常分配到 Mac；如果没有进入 `xcodebuild -version`，属于云端机器排队。
+4. 进入 `Build unsigned iOS IPA` 后出现的 Swift 类型、引用、Target 归属错误，再按日志修改正式源码。
