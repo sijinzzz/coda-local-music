@@ -56,6 +56,17 @@
         <key>NSAllowsArbitraryLoads</key>
         <true/>
     </dict>
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <string>codalocal</string>
+            </array>
+            <key>CFBundleURLName</key>
+            <string>Coda Local Widget</string>
+        </dict>
+    </array>
     <!-- Custom keys cannot come from INFOPLIST_KEY_ build settings (Xcode only
          maps keys it knows), so they are declared here and expanded from
          Config/AppIdentity.xcconfig at build time. -->

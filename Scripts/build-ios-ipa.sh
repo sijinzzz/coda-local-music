@@ -12,6 +12,13 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
+if command -v xcodegen >/dev/null 2>&1; then
+  (cd ios && xcodegen generate)
+else
+  echo "error: xcodegen is required; install it with: brew install xcodegen" >&2
+  exit 1
+fi
+
 DERIVED="${DERIVED_DATA_PATH:-$ROOT/build/ios-derived}"
 OUT_DIR="$ROOT/build/ios-ipa"
 rm -rf "$DERIVED" "$OUT_DIR"

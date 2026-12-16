@@ -34,6 +34,9 @@ targets:
     dependencies:
       - package: Coda
         product: CodaCore
+      - target: CodaLocalWidget
+        embed: true
+        link: false
     settings:
       base:
         # CODE_SIGN_ENTITLEMENTS is deliberately NOT set here. Target-level build
@@ -46,6 +49,19 @@ targets:
           DEVELOPMENT_TEAM: 9ZGVJ862WJ
         Release:
           DEVELOPMENT_TEAM: M2DXV97G43
+  CodaLocalWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - CodaLocalWidget
+    settings:
+      base:
+        PRODUCT_NAME: CodaLocalWidget
+        PRODUCT_BUNDLE_IDENTIFIER: wow.caicai.coda.local.widget
+        INFOPLIST_FILE: CodaLocalWidget/Info.plist
+        CODE_SIGN_ENTITLEMENTS: CodaLocalWidget/CodaLocalWidget.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+        ENABLE_PREVIEWS: NO
   CodaIOSCoreTests:
     type: bundle.unit-test
     platform: iOS
