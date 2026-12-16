@@ -73,11 +73,11 @@ struct LocalLibraryView: View {
                     rowIDs: displayedTracks.map { $0.localFileURL?.absoluteString ?? String($0.id) },
                     source: .none,
                     showsLikeButton: false,
-                    selection: isSelecting ? $selectedIDs : nil,
                     onRemoved: { track in
                         guard let localURL = track.localFileURL else { return }
                         store.remove(matching: localURL)
-                    }
+                    },
+                    selection: isSelecting ? $selectedIDs : nil
                 )
                 .disabled(isRemoving)
             }

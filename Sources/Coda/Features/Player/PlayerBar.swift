@@ -1101,7 +1101,7 @@ struct PlayerPlayPauseButton: View {
             .contentShape(Rectangle())
             .foregroundStyle(tint)
         }
-        .buttonStyle(PlayerTransportButtonStyle(diameter: min(width, height, size + 16), tint: tint))
+        .buttonStyle(.plain)
         .accessibilityLabel(isLoading ? "正在加载" : (isPlaying ? "暂停" : "播放"))
     }
 }

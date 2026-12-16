@@ -295,6 +295,7 @@ struct NowPlayingView: View {
 
     private func playbackControls<Utility: View>(width: CGFloat, animated: Bool = false,
                                                  metrics: ControlMetrics? = nil,
+                                                 showsVolume: Bool = true,
                                                  @ViewBuilder utility: () -> Utility) -> some View {
         let metrics = metrics ?? ControlMetrics(width: width)
         return VStack(spacing: 0) {
@@ -307,10 +308,12 @@ struct NowPlayingView: View {
                 PlayerTransportControls(width: width, height: metrics.transportHeight)
             }
             Color.clear.frame(height: metrics.transportGap)
-            controlLayer(animated: animated, offset: 148, showDelay: 0.075, hideDelay: 0.025) {
-                volumeControl(rowHeight: metrics.volumeHeight, trackHeight: metrics.trackHeight)
+            if showsVolume {
+                controlLayer(animated: animated, offset: 148, showDelay: 0.075, hideDelay: 0.025) {
+                    volumeControl(rowHeight: metrics.volumeHeight, trackHeight: metrics.trackHeight)
+                }
+                Color.clear.frame(height: metrics.utilityGap)
             }
-            Color.clear.frame(height: metrics.utilityGap)
             controlLayer(animated: animated, offset: 128, showDelay: 0.10, hideDelay: 0) {
                 utility().frame(height: metrics.utilityHeight)
             }
@@ -597,10 +600,9 @@ struct NowPlayingView: View {
             let controlsWidth = portraitControlsWidth(availableWidth: width)
             let metrics = ControlMetrics(width: controlsWidth)
             let controlsHeight = metrics.progressHeight + metrics.progressGap
-                + metrics.transportHeight + metrics.transportGap
-                + metrics.volumeHeight + metrics.utilityGap + metrics.utilityHeight
-            let coverSize = max(0, min(width,
-                available.size.height - controlsHeight - iPadMetadataHeight - 32))
+                + metrics.transportHeight + metrics.transportGap + metrics.utilityHeight
+            let availableCoverHeight = available.size.height - controlsHeight - iPadMetadataHeight - 32
+            let coverSize = max(0, min(width, availableCoverHeight * 0.52))
             VStack(spacing: 0) {
                 portraitArtworkLink(size: coverSize, expanded: true)
                     .background {
@@ -694,7 +696,7 @@ struct NowPlayingView: View {
     private func portraitPlaybackControls(width: CGFloat, allowsArtwork: Bool,
                                           metrics: ControlMetrics? = nil) -> some View {
         let controlsWidth = portraitControlsWidth(availableWidth: width)
-        return playbackControls(width: controlsWidth, animated: true, metrics: metrics) {
+        return playbackControls(width: controlsWidth, animated: true, metrics: metrics, showsVolume: false) {
             portraitUtilityBar(allowsArtwork: allowsArtwork)
         }
         .background {
