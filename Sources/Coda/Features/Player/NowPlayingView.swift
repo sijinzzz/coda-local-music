@@ -67,6 +67,7 @@ struct NowPlayingView: View {
     @State private var portraitControlsHeight: CGFloat = 320
     @State private var portraitControlsActivityGeneration = 0
     @State private var portraitControlsInteractionActive = false
+    @State private var portraitDragDirection: PortraitDragDirection = .undetermined
     /// The page kept behind the large artwork. Closing a panel to the artwork
     /// keeps that panel until its exit finishes; only then do the lyrics load
     /// behind the artwork, so no switch ever passes through them.
@@ -78,6 +79,7 @@ struct NowPlayingView: View {
     #endif
     @State private var showLyricsOnMobile = false
     private enum IPadPanel { case lyrics, queue, comments }
+    private enum PortraitDragDirection { case undetermined, horizontal, vertical }
     @State private var iPadPanel: IPadPanel = .lyrics
     @State private var iPadComments: SongCommentsStore?
     @State private var playlistTrack: Track?
@@ -187,6 +189,43 @@ struct NowPlayingView: View {
         #endif
         onOpenDestination(destination)
     }
+
+    #if os(iOS)
+    private var portraitCanToggleArtwork: Bool {
+        iPadPanel == .lyrics && playlistTrack == nil
+    }
+
+    private func portraitPageDragGesture() -> some Gesture {
+        DragGesture(minimumDistance: 24, coordinateSpace: .local)
+            .onChanged { value in
+                let dx = value.translation.width
+                let dy = value.translation.height
+                if abs(dx) > abs(dy) * 1.15 {
+                    portraitDragDirection = .horizontal
+                } else if abs(dy) > abs(dx) * 1.15 {
+                    portraitDragDirection = .vertical
+                }
+            }
+            .onEnded { value in
+                defer { portraitDragDirection = .undetermined }
+                let dx = value.translation.width
+                let dy = value.translation.height
+                switch portraitDragDirection {
+                case .horizontal:
+                    guard portraitCanToggleArtwork,
+                          abs(dx) > 48 || abs(value.velocity.width) > 200 else { return }
+                    withAnimation(portraitInterfaceAnimation(duration: 0.25)) {
+                        showsSingleColumnLyrics = dx < 0
+                    }
+                case .vertical:
+                    guard dy > 56, value.velocity.height > 120 else { return }
+                    close()
+                case .undetermined:
+                    break
+                }
+            }
+    }
+    #endif
 
     // MARK: - Backdrop
 
@@ -551,6 +590,9 @@ struct NowPlayingView: View {
         .padding(.bottom, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .clipped()
+        #if os(iOS)
+        .simultaneousGesture(portraitPageDragGesture())
+        #endif
         .onChange(of: contentPage) { page in
             if !showsArtwork { portraitPageBehindArtwork = page }
         }
@@ -602,7 +644,7 @@ struct NowPlayingView: View {
             let controlsHeight = metrics.progressHeight + metrics.progressGap
                 + metrics.transportHeight + metrics.transportGap + metrics.utilityHeight
             let availableCoverHeight = available.size.height - controlsHeight - iPadMetadataHeight - 32
-            let coverSize = max(0, min(width, availableCoverHeight * 0.52))
+            let coverSize = max(0, min(width * 0.52, availableCoverHeight))
             VStack(spacing: 0) {
                 portraitArtworkLink(size: coverSize, expanded: true)
                     .background {
