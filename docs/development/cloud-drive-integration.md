@@ -6,6 +6,17 @@
 - 网盘占位入口：从「本地文件」页工具栏打开「网盘」面板，里面预留 115 网盘、百度网盘两个板块。
 - 登录态槽位：访问令牌、刷新令牌、昵称和过期时间会在后续接入后保存到现有 Keychain 凭证存储；当前还没有调用任何网盘登录或文件接口。
 
+## 当前代码位置
+
+- `Sources/Coda/Features/Pages/LocalLibraryView.swift`：本地库工具栏的网盘入口，负责弹出网盘面板。
+- `Sources/Coda/Features/Pages/CloudDriveHubView.swift`：115 网盘、百度网盘占位面板；登录按钮当前禁用，不会发起网络请求。
+- `Sources/Coda/Core/Storage/CloudDrive/CloudDriveSession.swift`：网盘 Provider、会话模型和 Keychain 会话存储；只保存后续授权成功后的令牌字段。
+- `docs/development/cloud-drive-integration.md`：本说明，记录官方阻塞、长期登录设计和正式接入步骤。
+
+## 现在手机上能验证什么
+
+当前版本只能验证入口和独立面板：进入底部「本地」页，点击工具栏网盘按钮，应看到 115 网盘、百度网盘两个板块。由于还没有 OAuth 客户端、目录浏览、文件元数据映射和签名直链播放，这里不能登录、浏览网盘文件夹或播放网盘音频。
+
 ## 当前阻塞点
 
 ### 115 网盘
@@ -17,6 +28,15 @@
 ### 百度网盘
 
 百度网盘开放平台需要先创建开发者应用，获取 API Key（client_id）和 Secret Key（client_secret），并开通 `netdisk` 文件权限。官方支持授权码、简化模式和设备码等 OAuth 流程；设备码流程适合手机这类弱输入设备，用户可扫码或输入用户码授权。
+
+可先在 App 外按官方流程验证：
+
+1. 向 `https://openapi.baidu.com/oauth/2.0/device/code` 请求设备码和用户码，参数包含 `client_id`、`response_type=device_code`、`scope=basic,netdisk`。
+2. 用户打开百度设备码授权页，输入返回的用户码，或扫描返回的二维码完成授权。
+3. 轮询 `https://openapi.baidu.com/oauth/2.0/token`，使用 `grant_type=device_token`、设备码、`client_id` 和 `client_secret` 换取 `access_token`、`refresh_token`。
+4. 拿到令牌后，再调用网盘文件列表、文件元数据和下载地址接口；音频播放需要使用返回的 `dlink` 或签名直链，链接过期后重新请求。
+
+手机号短信验证码不是第三方 App 通用的官方授权路径；当前可落地的官方路线主要是扫码、授权码或设备码。
 
 客户端通常不适合保存 `client_secret`：打包进 iOS App 后可以被逆向提取。长期落地建议搭配一个轻量后端代理令牌换取；如果只是个人自用，也需要明确知道凭证暴露风险。
 
