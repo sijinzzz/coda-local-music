@@ -146,7 +146,7 @@ struct LocalLibraryView: View {
     // MARK: - Import
 
     private func presentImport() {
-        picker.present([.folder], asCopy: false, allowsMultipleSelection: true) { result in
+        picker.present([.folder], asCopy: false, allowsMultipleSelection: false) { result in
             guard case .success(let urls) = result, !urls.isEmpty else { return }
             Task { await store.importFolders(urls: urls) }
         }

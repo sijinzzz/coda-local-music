@@ -58,8 +58,13 @@ final class FilePicker: ObservableObject {
             request.completion(.failure(CocoaError(.fileReadUnknown)))
             return
         }
-        let picker = UIDocumentPickerViewController(forOpeningContentTypes: request.allowedContentTypes,
-                                                    asCopy: request.asCopy)
+        let picker: UIDocumentPickerViewController
+        if request.allowedContentTypes.contains(.folder) {
+            picker = UIDocumentPickerViewController(documentTypes: [UTType.folder.identifier], in: .open)
+        } else {
+            picker = UIDocumentPickerViewController(forOpeningContentTypes: request.allowedContentTypes,
+                                                        asCopy: request.asCopy)
+        }
         picker.allowsMultipleSelection = request.allowsMultipleSelection
         let delegate = PickerDelegate { [weak self] urls in
             guard let self else { return }
@@ -87,11 +92,17 @@ final class FilePicker: ObservableObject {
         init(onFinish: @escaping @MainActor ([URL]?) -> Void) { self.onFinish = onFinish }
 
         func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-            MainActor.assumeIsolated { onFinish(urls) }
+            MainActor.assumeIsolated {
+                controller.dismiss(animated: true)
+                onFinish(urls)
+            }
         }
 
         func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
-            MainActor.assumeIsolated { onFinish(nil) }
+            MainActor.assumeIsolated {
+                controller.dismiss(animated: true)
+                onFinish(nil)
+            }
         }
     }
     #endif
