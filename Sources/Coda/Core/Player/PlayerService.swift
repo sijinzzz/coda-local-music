@@ -353,7 +353,7 @@ final class PlayerService: ObservableObject {
     /// Set when a failure skips to the next song, so that skip keeps counting
     /// toward the stop after five in a row instead of resetting it.
     private var advancingAfterFailure = false
-    private(set) var reportingBitrate: Int?
+    private var reportingBitrate: Int?
     /// Each platform's own playback reporter (NetEase's play history, KuGou's CSCC upload).
     private var reportersByProvider: [MusicProvider: any PlatformPlayReporter] = [:]
     /// Each served platform's reporter, made once per platform as plugins come.
@@ -1683,9 +1683,8 @@ final class PlayerService: ObservableObject {
         let goal = QualityRace.Goal.current
         let cacheEnabled = SettingsManager.shared.enableAudioCache && !skipsLocalCopies
 
-        // Referenced local files bypass OfflineStore and online source resolution.
-        if let record = LocalLibraryStore.shared.record(for: track.id),
-           let localURL = LocalLibraryStore.shared.resolvedFileURL(for: record),
+        // Imported local files bypass OfflineStore and online source resolution.
+        if let localURL = track.localFileURL,
            FileManager.default.fileExists(atPath: localURL.path) {
             await playLocalFile(localURL, for: track, generation: generation, resumeAt: resumeAt)
             return
@@ -2249,7 +2248,6 @@ final class PlayerService: ObservableObject {
             releaseAudioCacheLease(cacheLease)
         }
         releaseOfflineLease()
-        LocalLibraryStore.shared.releaseAccess()
     }
 
     private func displayLyrics(_ response: LyricResponse) {
@@ -2788,9 +2786,7 @@ final class PlayerService: ObservableObject {
     private func playLocalFile(_ url: URL, for track: Track, generation: Int,
                                resumeAt: TimeInterval = 0) async {
         servedQishuiQualityOption = nil
-        servedQuality = nil
-        reportingBitrate = AudioQualityCheck.localBitrate(url: url)
-            .map { Int((Double($0) / 1000).rounded()) }
+        servedQuality = AudioQualityCheck.localLevel(url: url, reported: nil)
         _ = await installResolvedAsset(AVURLAsset(url: url), for: track, generation: generation,
                                        durationMS: track.durationMS, resumeAt: resumeAt)
     }

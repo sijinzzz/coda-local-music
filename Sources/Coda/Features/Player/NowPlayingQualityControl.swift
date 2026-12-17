@@ -14,12 +14,6 @@ struct NowPlayingQualityControl: View {
     }
 
     private var title: String {
-        if player.isLocalImportedTrack {
-            if let bitrate = player.reportingBitrate, bitrate > 0 {
-                return "\(bitrate) kbps"
-            }
-            return String(localized: "本地文件")
-        }
         // KuGou can resolve a playable stream without reporting its encoding.
         // Keep the control available without presenting the preference as fact.
         if player.audioQualityBadgeState == nil, player.currentTrack != nil {
@@ -77,10 +71,9 @@ struct NowPlayingQualityControl: View {
     @MainActor static func open(player: PlayerService) {
         // The 混音中 status is not a control: the scrubber row's finger
         // fallback, which still holds the badge's last frame, must not open
-        // 音源优选 through it mid-hand-over. Imported local files have no
-        // online source or quality tier to choose.
-        guard let track = player.currentTrack, !player.isLocalImportedTrack,
-              !player.isSwitchingAudioQuality, !player.autoMixStatus.isActive else { return }
+        // 音源优选 through it mid-hand-over.
+        guard let track = player.currentTrack, !player.isSwitchingAudioQuality,
+              !player.autoMixStatus.isActive else { return }
         MeteredDownloadCenter.shared.playbackSourceRequest = DownloadSourceRequest(track: track)
     }
 
@@ -116,7 +109,7 @@ struct NowPlayingQualityControl: View {
             .frame(maxWidth: .infinity, minHeight: 24)
         }
         .buttonStyle(.plain)
-        .disabled(player.currentTrack == nil || player.isSwitchingAudioQuality || player.isLocalImportedTrack)
+        .disabled(player.currentTrack == nil || player.isSwitchingAudioQuality)
         .accessibilityLabel("当前音质")
         .accessibilityValue(title)
         .accessibilityHint("打开音源优选，选择音质或音源")

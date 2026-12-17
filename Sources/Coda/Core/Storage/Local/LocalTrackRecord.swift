@@ -1,18 +1,16 @@
 import Foundation
 import CryptoKit
 
-/// Persisted record for an audio file referenced from an on-device location.
+/// Persisted record for an audio file imported into the on-device local library.
 ///
-/// Audio bytes stay at the selected original location. The record stores a
-/// security-scoped file bookmark; older records may store a folder bookmark
-/// plus a relative path. It is not registered in `OfflineStore` and does not
-/// request an offline lease.
+/// The file lives in the app sandbox; playback receives its `fileURL` directly.
+/// It is not registered in `OfflineStore` and does not request an offline lease.
 struct LocalTrackRecord: Codable, Identifiable, Hashable {
     /// UUID string, primary key for the local record.
     let localID: String
-    /// Legacy SHA256 digest; retained for older records, no longer required for imports.
-    let fileHash: String?
-    /// Audio file name in the source folder.
+    /// SHA256 hex digest used for duplicate detection.
+    let fileHash: String
+    /// Audio file name relative to `Documents/LocalLibrary`.
     let fileName: String
     let title: String
     let artist: String
@@ -25,15 +23,11 @@ struct LocalTrackRecord: Codable, Identifiable, Hashable {
     let importedAt: Date
     /// Stable integer identifier mapped onto Coda `Track.id`.
     let trackID: Int
-    /// Bookmark data for the selected source file, or a legacy source folder.
-    let folderBookmarkData: Data?
-    /// File name for a file bookmark, or path relative to a legacy folder bookmark.
-    let relativePath: String?
 
     var id: String { localID }
 
     init(localID: String,
-         fileHash: String? = nil,
+         fileHash: String,
          fileName: String,
          title: String,
          artist: String,
@@ -42,9 +36,7 @@ struct LocalTrackRecord: Codable, Identifiable, Hashable {
          coverRelativePath: String?,
          fileExtension: String,
          importedAt: Date,
-         trackID: Int,
-         folderBookmarkData: Data? = nil,
-         relativePath: String? = nil) {
+         trackID: Int) {
         self.localID = localID
         self.fileHash = fileHash
         self.fileName = fileName
@@ -56,8 +48,6 @@ struct LocalTrackRecord: Codable, Identifiable, Hashable {
         self.fileExtension = fileExtension
         self.importedAt = importedAt
         self.trackID = trackID
-        self.folderBookmarkData = folderBookmarkData
-        self.relativePath = relativePath
     }
 
     static func makeTrackID(from uuid: UUID) -> Int {

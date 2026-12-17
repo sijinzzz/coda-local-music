@@ -2,10 +2,10 @@ import Foundation
 import AVFoundation
 import Combine
 
-/// References, persists, deduplicates, and maps selected on-device audio files.
+/// Imports, persists, deduplicates, and maps locally imported audio files.
 ///
-/// Playback remains owned by `PlayerService`. This store manages file bookmarks,
-/// metadata, exported thumbnails, and the mapping from `LocalTrackRecord` to `Track`.
+/// Playback remains owned by `PlayerService`. This store only manages sandboxed
+/// files, metadata, and the mapping from `LocalTrackRecord` to `Track`.
 @MainActor
 final class LocalLibraryStore: ObservableObject {
     static let shared = LocalLibraryStore()
@@ -16,8 +16,6 @@ final class LocalLibraryStore: ObservableObject {
     private let libraryDirectory: URL
     private let coverDirectory: URL
     private let metadataFile: URL
-    private var activeFolderURL: URL?
-    private var activeAccessing = false
 
     private static let supportedExtensions: Set<String> = ["mp3", "m4a", "aac", "flac", "wav", "ogg"]
 
@@ -34,7 +32,6 @@ final class LocalLibraryStore: ObservableObject {
     func start() async {
         createDirectoriesIfNeeded()
         loadSnapshot()
-        cleanupLegacySandboxRecords()
     }
 
     private func loadSnapshot() {
@@ -56,72 +53,51 @@ final class LocalLibraryStore: ObservableObject {
     private func createDirectoriesIfNeeded() {
         try? fileManager.createDirectory(at: libraryDirectory, withIntermediateDirectories: true)
         try? fileManager.createDirectory(at: coverDirectory, withIntermediateDirectories: true)
-        try? fileManager.createDirectory(at: metadataFile.deletingLastPathComponent(), withIntermediateDirectories: true)
     }
 
     // MARK: - Import
 
-    /// Imports selected audio files directly. The file bytes stay at their
-    /// original location; each record stores a bookmark to that file.
-    func importFiles(urls: [URL]) async {
-        createDirectoriesIfNeeded()
-
-        for fileURL in urls {
-            let accessed = fileURL.startAccessingSecurityScopedResource()
-            defer { if accessed { fileURL.stopAccessingSecurityScopedResource() } }
-
-            let fileExtension = fileURL.pathExtension.lowercased()
-            guard Self.supportedExtensions.contains(fileExtension) else { continue }
-            guard let bookmarkData = makeBookmark(for: fileURL) else { continue }
-
-            let relativePath = fileURL.lastPathComponent
-            guard !records.contains(where: {
-                $0.folderBookmarkData == bookmarkData && $0.relativePath == relativePath
-            }) else { continue }
-
-            let metadata = await readMetadata(url: fileURL, fileExtension: fileExtension)
-            let uuid = UUID()
-            let coverPath: String? = await exportArtwork(assetURL: fileURL, recordID: uuid.uuidString)
-            let fallback = Self.splitFileName(fileURL.deletingPathExtension().lastPathComponent)
-
-            let record = LocalTrackRecord(
-                localID: uuid.uuidString,
-                fileName: fileURL.lastPathComponent,
-                title: metadata.title ?? fallback.title,
-                artist: metadata.artist ?? fallback.artist,
-                album: metadata.album ?? "",
-                durationMS: Int(metadata.duration * 1000),
-                coverRelativePath: coverPath,
-                fileExtension: fileExtension,
-                importedAt: Date(),
-                trackID: LocalTrackRecord.makeTrackID(from: uuid),
-                folderBookmarkData: bookmarkData,
-                relativePath: relativePath
-            )
-            records.insert(record, at: 0)
+    func import(urls: [URL]) async {
+        for url in urls {
+            await importOne(url: url)
         }
         persist()
     }
 
-    func importFolders(urls: [URL]) async {
-        await importFiles(urls: urls)
-    }
+    private func importOne(url: URL) async {
+        let ext = url.pathExtension.lowercased()
+        guard Self.supportedExtensions.contains(ext) else { return }
 
-    func importFolder(url: URL) async {
-        await importFiles(urls: [url])
-    }
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer { if accessed { url.stopAccessingSecurityScopedResource() } }
 
-    private func makeBookmark(for fileURL: URL) -> Data? {
-        #if os(macOS)
-        let options: URL.BookmarkCreationOptions = .withSecurityScope
-        #else
-        let options: URL.BookmarkCreationOptions = .minimalBookmark
-        #endif
-        return try? fileURL.bookmarkData(
-            options: options,
-            includingResourceValuesForKeys: nil,
-            relativeTo: nil
+        guard let data = try? Data(contentsOf: url) else { return }
+        let hash = LocalTrackRecord.sha256Hex(of: data)
+        guard !records.contains(where: { $0.fileHash == hash }) else { return }
+
+        let fileURL = libraryDirectory.appendingPathComponent("\(hash).\(ext)")
+        try? data.write(to: fileURL, options: .atomic)
+
+        let metadata = await readMetadata(url: fileURL, fileExtension: ext)
+        let uuid = UUID()
+        let coverPath: String? = await exportArtwork(assetURL: fileURL, recordID: uuid.uuidString)
+        let fallbackName = url.deletingPathExtension().lastPathComponent
+        let fallback = Self.splitFileName(fallbackName)
+
+        let record = LocalTrackRecord(
+            localID: uuid.uuidString,
+            fileHash: hash,
+            fileName: fileURL.lastPathComponent,
+            title: metadata.title ?? fallback.title,
+            artist: metadata.artist ?? fallback.artist,
+            album: metadata.album ?? "",
+            durationMS: Int(metadata.duration * 1000),
+            coverRelativePath: coverPath,
+            fileExtension: ext,
+            importedAt: Date(),
+            trackID: LocalTrackRecord.makeTrackID(from: uuid)
         )
+        records.insert(record, at: 0)
     }
 
     // MARK: - Metadata
@@ -139,18 +115,20 @@ final class LocalLibraryStore: ObservableObject {
         do {
             let duration = try await asset.load(.duration).seconds
             let items = try await asset.load(.metadata)
-            let title = try? await AVMetadataItem.metadataItems(
-                from: items, filteredByIdentifier: .commonIdentifierTitle
-            ).first?.load(.stringValue)
-            let artist = try? await AVMetadataItem.metadataItems(
-                from: items, filteredByIdentifier: .commonIdentifierArtist
-            ).first?.load(.stringValue)
-            let album = try? await AVMetadataItem.metadataItems(
-                from: items, filteredByIdentifier: .commonIdentifierAlbumName
-            ).first?.load(.stringValue)
-            let artwork = try? await AVMetadataItem.metadataItems(
-                from: items, filteredByIdentifier: .commonIdentifierArtwork
-            ).first?.load(.dataValue)
+            var title: String?
+            var artist: String?
+            var album: String?
+            var artwork: Data?
+
+            for item in items {
+                switch item.commonKey {
+                case .title: title = try? await item.load(.stringValue)
+                case .artist: artist = try? await item.load(.stringValue)
+                case .albumName: album = try? await item.load(.stringValue)
+                case .artwork: artwork = try? await item.load(.dataValue)
+                default: break
+                }
+            }
             return AssetMetadata(title: title, artist: artist, album: album,
                                  duration: duration, artworkData: artwork)
         } catch {
@@ -161,9 +139,7 @@ final class LocalLibraryStore: ObservableObject {
     private func exportArtwork(assetURL: URL, recordID: String) async -> String? {
         let asset = AVAsset(url: assetURL)
         guard let items = try? await asset.load(.metadata),
-              let artworkItem = AVMetadataItem.metadataItems(
-                from: items, filteredByIdentifier: .commonIdentifierArtwork
-              ).first,
+              let artworkItem = items.first(where: { $0.commonKey == .artwork }),
               let data = try? await artworkItem.load(.dataValue) else { return nil }
         let coverURL = coverDirectory.appendingPathComponent("\(recordID).jpg")
         try? data.write(to: coverURL, options: .atomic)
@@ -181,85 +157,22 @@ final class LocalLibraryStore: ObservableObject {
 
     // MARK: - Track mapping
 
-    func record(for trackID: Int) -> LocalTrackRecord? {
-        records.first { $0.trackID == trackID }
-    }
-
     func makeTrack(for record: LocalTrackRecord) -> Track {
-        let url = resolvedFileURL(for: record)
-        let coverURL = coverURL(record: record)
+        let url = audioFileURL(record: record)
         let artistName = record.artist.isEmpty ? "未知歌手" : record.artist
         let artistRef = ArtistRef(id: 0, name: artistName)
-        let albumRef = AlbumRef(id: 0, name: record.album, picUrl: coverURL?.absoluteString)
-        return Track(
-            localRecord: record,
-            fileURL: url,
-            coverFileURL: coverURL,
-            artist: artistRef,
-            album: albumRef
-        )
-    }
-
-    // MARK: - Security-scoped source folder access
-
-    func resolvedFileURL(for record: LocalTrackRecord) -> URL? {
-        releaseAccess()
-        guard let bookmarkData = record.folderBookmarkData,
-              let relativePath = record.relativePath else { return nil }
-
-        #if os(macOS)
-        let resolutionOptions: URL.BookmarkResolutionOptions = [.withSecurityScope, .withoutUI]
-        #else
-        let resolutionOptions: URL.BookmarkResolutionOptions = .withoutUI
-        #endif
-        var isStale = false
-        guard let folderURL = try? URL(
-            resolvingBookmarkData: bookmarkData,
-            options: resolutionOptions,
-            relativeTo: nil,
-            bookmarkDataIsStale: &isStale
-        ) else { return nil }
-        guard folderURL.startAccessingSecurityScopedResource() else { return nil }
-
-        activeFolderURL = folderURL
-        activeAccessing = true
-        if folderURL.hasDirectoryPath {
-            return folderURL.appendingPathComponent(relativePath)
-        }
-        return folderURL
-    }
-
-    func releaseAccess() {
-        if activeAccessing, let folderURL = activeFolderURL {
-            folderURL.stopAccessingSecurityScopedResource()
-        }
-        activeAccessing = false
-        activeFolderURL = nil
+        let albumRef = AlbumRef(id: 0, name: record.album, picUrl: nil)
+        return Track(localRecord: record, fileURL: url, artist: artistRef, album: albumRef)
     }
 
     // MARK: - Removal
-
-    private func cleanupLegacySandboxRecords() {
-        let legacy = records.filter { $0.folderBookmarkData == nil }
-        guard !legacy.isEmpty else { return }
-
-        for record in legacy {
-            try? fileManager.removeItem(at: libraryDirectory.appendingPathComponent(record.fileName))
-            if let coverPath = record.coverRelativePath {
-                try? fileManager.removeItem(at: coverDirectory.appendingPathComponent(coverPath))
-            }
-        }
-        records.removeAll { $0.folderBookmarkData == nil }
-        persist()
-    }
 
     func remove(localID: String) {
         guard let index = records.firstIndex(where: { $0.localID == localID }) else { return }
         let record = records[index]
         records.remove(at: index)
 
-        // The audio file belongs to the user's source folder; only the exported
-        // thumbnail copy in this app's sandbox is removed here.
+        try? fileManager.removeItem(at: audioFileURL(record: record))
         if let coverPath = record.coverRelativePath {
             try? fileManager.removeItem(at: coverDirectory.appendingPathComponent(coverPath))
         }
@@ -267,22 +180,12 @@ final class LocalLibraryStore: ObservableObject {
     }
 
     func remove(matching fileURL: URL) {
-        guard let record = records.first(where: {
-            $0.relativePath == fileURL.lastPathComponent || $0.fileName == fileURL.lastPathComponent
-        }) else { return }
+        guard let record = records.first(where: { audioFileURL(record: $0) == fileURL }) else { return }
         remove(localID: record.localID)
     }
 
-    func remove(trackIDs: Set<Int>) {
-        guard !trackIDs.isEmpty else { return }
-        let matching = records.filter { trackIDs.contains($0.trackID) }
-        for record in matching {
-            remove(localID: record.localID)
-        }
-    }
-
-    func audioFileURL(record: LocalTrackRecord) -> URL? {
-        resolvedFileURL(for: record)
+    func audioFileURL(record: LocalTrackRecord) -> URL {
+        libraryDirectory.appendingPathComponent(record.fileName)
     }
 
     func coverURL(record: LocalTrackRecord) -> URL? {
