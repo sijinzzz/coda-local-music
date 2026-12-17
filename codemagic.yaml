@@ -112,3 +112,69 @@ workflows:
     artifacts:
       - folder-bookmark-demo/build/FolderBookmarkDemo-unsigned.ipa
       - folder-bookmark-demo/build/xcodebuild-archive.log
+
+  music-tag-ios-unsigned-ipa:
+    name: MusicTag iOS Unsigned IPA
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+
+    environment:
+      xcode: latest
+      cocoapods: default
+
+    triggering:
+      events:
+        - push
+        - pull_request
+      branch_patterns:
+        - pattern: main
+          include: true
+          source: true
+
+    scripts:
+      - name: Install XcodeGen
+        script: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Generate Xcode project
+        script: |
+          cd music-tag-demo
+          xcodegen generate
+          ls -la
+
+      - name: Archive (unsigned)
+        script: |
+          cd music-tag-demo
+          mkdir -p build
+          set -o pipefail
+          xcodebuild \
+            -project MusicTag.xcodeproj \
+            -scheme MusicTag \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath build/MusicTag.xcarchive \
+            archive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            | tee build/xcodebuild-archive.log
+
+      - name: Package unsigned IPA
+        script: |
+          cd music-tag-demo
+          set -e
+          APP_PATH="build/MusicTag.xcarchive/Products/Applications/MusicTag.app"
+          test -d "$APP_PATH" || { echo "ERROR: .app not found at $APP_PATH"; ls -R build; exit 1; }
+          rm -rf build/Payload
+          mkdir -p build/Payload
+          cp -R "$APP_PATH" build/Payload/
+          cd build
+          zip -r MusicTag-unsigned.ipa Payload
+          ls -lh MusicTag-unsigned.ipa
+
+    artifacts:
+      - music-tag-demo/build/MusicTag-unsigned.ipa
+      - music-tag-demo/build/xcodebuild-archive.log
