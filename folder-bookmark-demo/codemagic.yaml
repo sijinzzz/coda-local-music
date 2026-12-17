@@ -1,0 +1,61 @@
+# Codemagic — FolderBookmarkDemo, unsigned IPA
+#
+# Why Codemagic: the user has no Mac, so the build runs on a cloud Mac.
+# The IPA is built UNSIGNED (CODE_SIGNING_ALLOWED=NO) and must be
+# re-signed on the user's own machine/phone with a free Apple ID
+# (Sideloadly / AltStore / SideStore) before it can be installed.
+#
+# Trigger: push to the repo, or "Start new build" in the Codemagic UI.
+# Artifact: build/FolderBookmarkDemo-unsigned.ipa
+
+workflows:
+  ios-unsigned-ipa:
+    name: iOS Unsigned IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+      cocoapods: default
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: "*"
+          include: true
+    scripts:
+      - name: Install XcodeGen
+        script: |
+          brew install xcodegen
+          xcodegen --version
+      - name: Generate Xcode project
+        script: |
+          xcodegen generate
+          ls -la
+      - name: Archive (unsigned)
+        script: |
+          set -o pipefail
+          xcodebuild \
+            -project FolderBookmarkDemo.xcodeproj \
+            -scheme FolderBookmarkDemo \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath build/FolderBookmarkDemo.xcarchive \
+            archive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            | tee build/xcodebuild-archive.log
+      - name: Package unsigned IPA
+        script: |
+          set -e
+          APP_PATH="build/FolderBookmarkDemo.xcarchive/Products/Applications/FolderBookmarkDemo.app"
+          test -d "$APP_PATH" || { echo "ERROR: .app not found at $APP_PATH"; ls -R build; exit 1; }
+          rm -rf build/Payload
+          mkdir -p build/Payload
+          cp -R "$APP_PATH" build/Payload/
+          cd build
+          zip -r FolderBookmarkDemo-unsigned.ipa Payload
+          ls -lh FolderBookmarkDemo-unsigned.ipa
+    artifacts:
+      - build/FolderBookmarkDemo-unsigned.ipa
+      - build/xcodebuild-archive.log

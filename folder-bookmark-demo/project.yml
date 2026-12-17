@@ -1,0 +1,47 @@
+# FolderBookmarkDemo — generated with XcodeGen
+#
+# Do NOT hand-edit FolderBookmarkDemo.xcodeproj/project.pbxproj.
+# Edit this file, then run `xcodegen generate`.
+# The .pbxproj is a build artifact, not source.
+
+name: FolderBookmarkDemo
+
+options:
+  bundleIdPrefix: com.zhang
+  deploymentTarget:
+    iOS: "16.0"
+
+targets:
+  FolderBookmarkDemo:
+    type: application
+    platform: iOS
+    bundleId: com.zhang.folderbookmarkdemo
+    deploymentTarget: "16.0"
+    sources:
+      - path: FolderBookmarkDemo
+        excludes:
+          - Info.plist
+    settings:
+      base:
+        PRODUCT_NAME: FolderBookmarkDemo
+        PRODUCT_BUNDLE_IDENTIFIER: com.zhang.folderbookmarkdemo
+        INFOPLIST_FILE: FolderBookmarkDemo/Info.plist
+        SWIFT_VERSION: "5.0"
+        IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+      debug:
+        SWIFT_OPTIMIZATION_LEVEL: "-Onone"
+    info:
+      path: FolderBookmarkDemo/Info.plist
+
+schemes:
+  FolderBookmarkDemo:
+    build:
+      targets:
+        FolderBookmarkDemo: all
+    run:
+      config: Debug
+    archive:
+      config: Release
