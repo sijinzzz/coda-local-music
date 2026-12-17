@@ -2,9 +2,9 @@ import Foundation
 import AVFoundation
 import Combine
 
-/// References, persists, deduplicates, and maps audio files in a user-selected folder.
+/// References, persists, deduplicates, and maps selected on-device audio files.
 ///
-/// Playback remains owned by `PlayerService`. This store manages folder bookmarks,
+/// Playback remains owned by `PlayerService`. This store manages file bookmarks,
 /// metadata, exported thumbnails, and the mapping from `LocalTrackRecord` to `Track`.
 @MainActor
 final class LocalLibraryStore: ObservableObject {
@@ -61,87 +61,67 @@ final class LocalLibraryStore: ObservableObject {
 
     // MARK: - Import
 
-    func importFolders(urls: [URL]) async {
+    /// Imports selected audio files directly. The file bytes stay at their
+    /// original location; each record stores a bookmark to that file.
+    func importFiles(urls: [URL]) async {
         createDirectoriesIfNeeded()
 
-        for url in urls {
-            let accessed = url.startAccessingSecurityScopedResource()
-            defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+        for fileURL in urls {
+            let accessed = fileURL.startAccessingSecurityScopedResource()
+            defer { if accessed { fileURL.stopAccessingSecurityScopedResource() } }
 
-            guard let bookmarkData = makeFolderBookmark(for: url) else { continue }
-            let audioURLs = audioFiles(in: url)
+            let fileExtension = fileURL.pathExtension.lowercased()
+            guard Self.supportedExtensions.contains(fileExtension) else { continue }
+            guard let bookmarkData = makeBookmark(for: fileURL) else { continue }
 
-            for fileURL in audioURLs {
-                let relativePath = self.relativePath(of: fileURL, in: url)
-                guard !records.contains(where: {
-                    $0.folderBookmarkData == bookmarkData && $0.relativePath == relativePath
-                }) else { continue }
+            let relativePath = fileURL.lastPathComponent
+            guard !records.contains(where: {
+                $0.folderBookmarkData == bookmarkData && $0.relativePath == relativePath
+            }) else { continue }
 
-                let fileExtension = fileURL.pathExtension.lowercased()
-                let metadata = await readMetadata(url: fileURL, fileExtension: fileExtension)
-                let uuid = UUID()
-                let coverPath: String? = await exportArtwork(assetURL: fileURL, recordID: uuid.uuidString)
-                let fallback = Self.splitFileName(fileURL.deletingPathExtension().lastPathComponent)
+            let metadata = await readMetadata(url: fileURL, fileExtension: fileExtension)
+            let uuid = UUID()
+            let coverPath: String? = await exportArtwork(assetURL: fileURL, recordID: uuid.uuidString)
+            let fallback = Self.splitFileName(fileURL.deletingPathExtension().lastPathComponent)
 
-                let record = LocalTrackRecord(
-                    localID: uuid.uuidString,
-                    fileName: fileURL.lastPathComponent,
-                    title: metadata.title ?? fallback.title,
-                    artist: metadata.artist ?? fallback.artist,
-                    album: metadata.album ?? "",
-                    durationMS: Int(metadata.duration * 1000),
-                    coverRelativePath: coverPath,
-                    fileExtension: fileExtension,
-                    importedAt: Date(),
-                    trackID: LocalTrackRecord.makeTrackID(from: uuid),
-                    folderBookmarkData: bookmarkData,
-                    relativePath: relativePath
-                )
-                records.insert(record, at: 0)
-            }
+            let record = LocalTrackRecord(
+                localID: uuid.uuidString,
+                fileName: fileURL.lastPathComponent,
+                title: metadata.title ?? fallback.title,
+                artist: metadata.artist ?? fallback.artist,
+                album: metadata.album ?? "",
+                durationMS: Int(metadata.duration * 1000),
+                coverRelativePath: coverPath,
+                fileExtension: fileExtension,
+                importedAt: Date(),
+                trackID: LocalTrackRecord.makeTrackID(from: uuid),
+                folderBookmarkData: bookmarkData,
+                relativePath: relativePath
+            )
+            records.insert(record, at: 0)
         }
         persist()
     }
 
-    func importFolder(url: URL) async {
-        await importFolders(urls: [url])
+    func importFolders(urls: [URL]) async {
+        await importFiles(urls: urls)
     }
 
-    private func makeFolderBookmark(for folderURL: URL) -> Data? {
+    func importFolder(url: URL) async {
+        await importFiles(urls: [url])
+    }
+
+    private func makeBookmark(for fileURL: URL) -> Data? {
         #if os(macOS)
         let options: URL.BookmarkCreationOptions = .withSecurityScope
         #else
         let options: URL.BookmarkCreationOptions = .minimalBookmark
         #endif
-        return try? folderURL.bookmarkData(
+        return try? fileURL.bookmarkData(
             options: options,
             includingResourceValuesForKeys: nil,
             relativeTo: nil
         )
-    }
-
-    private func audioFiles(in folderURL: URL) -> [URL] {
-        guard let enumerator = fileManager.enumerator(
-            at: folderURL,
-            includingPropertiesForKeys: [.isDirectoryKey],
-            options: [.skipsHiddenFiles],
-            errorHandler: nil
-        ) else { return [] }
-
-        var urls: [URL] = []
-        while let item = enumerator.nextObject() as? URL {
-            guard !item.hasDirectoryPath,
-                  Self.supportedExtensions.contains(item.pathExtension.lowercased()) else { continue }
-            urls.append(item)
-        }
-        return urls
-    }
-
-    private func relativePath(of fileURL: URL, in folderURL: URL) -> String {
-        let folderPath = folderURL.standardizedFileURL.path
-        let filePath = fileURL.standardizedFileURL.path
-        guard filePath.hasPrefix(folderPath) else { return fileURL.lastPathComponent }
-        return String(filePath.dropFirst(folderPath.count).dropFirst())
     }
 
     // MARK: - Metadata
@@ -243,7 +223,10 @@ final class LocalLibraryStore: ObservableObject {
 
         activeFolderURL = folderURL
         activeAccessing = true
-        return folderURL.appendingPathComponent(relativePath)
+        if folderURL.hasDirectoryPath {
+            return folderURL.appendingPathComponent(relativePath)
+        }
+        return folderURL
     }
 
     func releaseAccess() {

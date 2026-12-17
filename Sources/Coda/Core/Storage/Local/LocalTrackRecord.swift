@@ -1,11 +1,12 @@
 import Foundation
 import CryptoKit
 
-/// Persisted record for an audio file referenced from an on-device folder.
+/// Persisted record for an audio file referenced from an on-device location.
 ///
-/// Audio bytes stay in the user-selected folder. The record stores a security-scoped
-/// folder bookmark and the audio file's path relative to that folder. It is not
-/// registered in `OfflineStore` and does not request an offline lease.
+/// Audio bytes stay at the selected original location. The record stores a
+/// security-scoped file bookmark; older records may store a folder bookmark
+/// plus a relative path. It is not registered in `OfflineStore` and does not
+/// request an offline lease.
 struct LocalTrackRecord: Codable, Identifiable, Hashable {
     /// UUID string, primary key for the local record.
     let localID: String
@@ -24,9 +25,9 @@ struct LocalTrackRecord: Codable, Identifiable, Hashable {
     let importedAt: Date
     /// Stable integer identifier mapped onto Coda `Track.id`.
     let trackID: Int
-    /// Security-scoped bookmark data for the user-selected source folder.
+    /// Bookmark data for the selected source file, or a legacy source folder.
     let folderBookmarkData: Data?
-    /// Audio file path relative to the bookmarked folder.
+    /// File name for a file bookmark, or path relative to a legacy folder bookmark.
     let relativePath: String?
 
     var id: String { localID }

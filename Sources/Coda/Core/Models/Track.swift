@@ -58,9 +58,9 @@ struct Track: Codable, Hashable, Identifiable {
     /// Local source-folder audio file URL; nil for online/platform tracks.
     /// This field is intentionally excluded from queue Codable persistence.
     var localFileURL: URL? = nil
-    /// Security-scoped bookmark for the source folder; nil for online/platform tracks.
+    /// Bookmark for the selected source file or legacy source folder; nil for online tracks.
     var localBookmarkData: Data? = nil
-    /// Audio file path relative to the bookmarked source folder.
+    /// File name for a file bookmark, or path relative to a legacy folder bookmark.
     var localRelativePath: String? = nil
     /// Sandboxed embedded cover file URL; nil for online/platform tracks.
     var localCoverFileURL: URL? = nil
