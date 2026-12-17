@@ -225,7 +225,7 @@ final class SongTagStore: ObservableObject {
                         duration: duration,
                         title: title,
                         artist: artist,
-                        album: album
+                        album: localAlbum
                     ))
                 } catch {
                     logger.logError("逐文件书签解析失败，跳过 1 个", error: error)
