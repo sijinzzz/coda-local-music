@@ -46,3 +46,68 @@ workflows:
 
     artifacts:
       - build/ios-ipa/*.ipa
+
+  demo-ios-unsigned-ipa:
+    name: FolderBookmarkDemo iOS Unsigned IPA
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+
+    environment:
+      xcode: latest
+      cocoapods: default
+
+    triggering:
+      events:
+        - push
+        - pull_request
+      branch_patterns:
+        - pattern: main
+          include: true
+          source: true
+
+    scripts:
+      - name: Install XcodeGen
+        script: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Generate Xcode project
+        script: |
+          cd folder-bookmark-demo
+          xcodegen generate
+          ls -la
+
+      - name: Archive (unsigned)
+        script: |
+          cd folder-bookmark-demo
+          set -o pipefail
+          xcodebuild \
+            -project FolderBookmarkDemo.xcodeproj \
+            -scheme FolderBookmarkDemo \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath build/FolderBookmarkDemo.xcarchive \
+            archive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            | tee build/xcodebuild-archive.log
+
+      - name: Package unsigned IPA
+        script: |
+          cd folder-bookmark-demo
+          set -e
+          APP_PATH="build/FolderBookmarkDemo.xcarchive/Products/Applications/FolderBookmarkDemo.app"
+          test -d "$APP_PATH" || { echo "ERROR: .app not found at $APP_PATH"; ls -R build; exit 1; }
+          rm -rf build/Payload
+          mkdir -p build/Payload
+          cp -R "$APP_PATH" build/Payload/
+          cd build
+          zip -r FolderBookmarkDemo-unsigned.ipa Payload
+          ls -lh FolderBookmarkDemo-unsigned.ipa
+
+    artifacts:
+      - folder-bookmark-demo/build/FolderBookmarkDemo-unsigned.ipa
+      - folder-bookmark-demo/build/xcodebuild-archive.log
