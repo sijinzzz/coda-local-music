@@ -12,10 +12,19 @@ import UniformTypeIdentifiers
 /// 4. On-screen log (scrollable, with a Copy Log button)
 struct ContentView: View {
     @EnvironmentObject private var store: SongTagStore
-    @State private var showMultiImporter = false
-    @State private var showSingleImporter = false
-    @State private var showFolderImporter = false
+    @State private var showImporter = false
+    @State private var importerMode: ImporterMode = .multi
     @State private var selectedSong: SongItem?
+
+    /// 选歌模式。注意：同一个 View 上只能挂一个 .fileImporter，
+    /// 挂三个会互相冲突、点按钮后选择器根本打不开（真机验证：
+    /// 三个入口全都没反应）。所以三个按钮共用下面这一个
+    /// .fileImporter，靠 importerMode 区分行为。
+    enum ImporterMode: String {
+        case multi = "多选"
+        case single = "单选"
+        case folder = "文件夹"
+    }
 
     var body: some View {
         NavigationStack {
@@ -30,38 +39,22 @@ struct ContentView: View {
             .navigationBarTitleDisplayMode(.inline)
         }
         .fileImporter(
-            isPresented: $showMultiImporter,
-            allowedContentTypes: [.item],
-            allowsMultipleSelection: true
+            isPresented: $showImporter,
+            allowedContentTypes: importerMode == .folder ? [.folder] : [.item],
+            allowsMultipleSelection: importerMode == .multi
         ) { result in
             // NOTE: Apple docs say onCompletion is NOT called when
             // the user cancels, so no cancel log here is expected.
-            store.logger.log("多选回调：fileImporter，result=\(result)")
+            store.logger.log("回调：\(importerMode.rawValue)，result=\(result)")
             switch result {
-            case .success(let urls): store.handlePickedFiles(urls: urls)
-            case .failure(let error): store.logger.logError("多选文件失败", error: error)
-            }
-        }
-        .fileImporter(
-            isPresented: $showSingleImporter,
-            allowedContentTypes: [.item],
-            allowsMultipleSelection: false
-        ) { result in
-            store.logger.log("单选回调：fileImporter，result=\(result)")
-            switch result {
-            case .success(let urls): store.handlePickedFiles(urls: urls)
-            case .failure(let error): store.logger.logError("单选文件失败", error: error)
-            }
-        }
-        .fileImporter(
-            isPresented: $showFolderImporter,
-            allowedContentTypes: [.folder],
-            allowsMultipleSelection: false
-        ) { result in
-            store.logger.log("文件夹回调：fileImporter，result=\(result)")
-            switch result {
-            case .success(let urls): store.handlePickedFolder(urls: urls)
-            case .failure(let error): store.logger.logError("选文件夹失败", error: error)
+            case .success(let urls):
+                if importerMode == .folder {
+                    store.handlePickedFolder(urls: urls)
+                } else {
+                    store.handlePickedFiles(urls: urls)
+                }
+            case .failure(let error):
+                store.logger.logError("选歌失败（\(importerMode.rawValue)）", error: error)
             }
         }
         .sheet(item: $selectedSong) { song in
@@ -76,7 +69,8 @@ struct ContentView: View {
         VStack(spacing: 8) {
             Button {
                 store.logger.log("点「多选歌曲」")
-                showMultiImporter = true
+                importerMode = .multi
+                showImporter = true
             } label: {
                 Label("多选歌曲文件", systemImage: "music.note.list")
                     .frame(maxWidth: .infinity)
@@ -88,7 +82,8 @@ struct ContentView: View {
             HStack(spacing: 8) {
                 Button {
                     store.logger.log("点「单选一首歌」：点一首歌就自动回来，不用按「打开」")
-                    showSingleImporter = true
+                    importerMode = .single
+                    showImporter = true
                 } label: {
                     Label("单选一首歌", systemImage: "music.note")
                         .frame(maxWidth: .infinity)
@@ -97,7 +92,8 @@ struct ContentView: View {
 
                 Button {
                     store.logger.log("点「选文件夹」")
-                    showFolderImporter = true
+                    importerMode = .folder
+                    showImporter = true
                 } label: {
                     Label("选文件夹", systemImage: "folder")
                         .frame(maxWidth: .infinity)
