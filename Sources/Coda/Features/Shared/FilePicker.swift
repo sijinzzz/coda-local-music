@@ -58,13 +58,8 @@ final class FilePicker: ObservableObject {
             request.completion(.failure(CocoaError(.fileReadUnknown)))
             return
         }
-        let picker: UIDocumentPickerViewController
-        if request.allowedContentTypes.contains(.folder) {
-            picker = UIDocumentPickerViewController(documentTypes: [UTType.folder.identifier], in: .open)
-        } else {
-            picker = UIDocumentPickerViewController(forOpeningContentTypes: request.allowedContentTypes,
-                                                        asCopy: request.asCopy)
-        }
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: request.allowedContentTypes,
+                                                    asCopy: request.asCopy)
         picker.allowsMultipleSelection = request.allowsMultipleSelection
         let delegate = PickerDelegate { [weak self] urls in
             guard let self else { return }
