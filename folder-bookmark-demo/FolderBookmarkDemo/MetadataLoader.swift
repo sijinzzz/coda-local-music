@@ -32,7 +32,7 @@ enum MetadataLoader {
                     var isStale = false
                     let resolved = try URL(
                         resolvingBookmarkData: bookmarkData,
-                        options: [.withSecurityScope],
+                        options: [],
                         relativeTo: nil,
                         bookmarkDataIsStale: &isStale
                     )

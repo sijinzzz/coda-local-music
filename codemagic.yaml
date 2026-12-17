@@ -82,6 +82,7 @@ workflows:
       - name: Archive (unsigned)
         script: |
           cd folder-bookmark-demo
+          mkdir -p build
           set -o pipefail
           xcodebuild \
             -project FolderBookmarkDemo.xcodeproj \

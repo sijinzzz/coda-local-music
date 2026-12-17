@@ -47,7 +47,7 @@ final class PlayerService: ObservableObject {
                 var isStale = false
                 let folderURL = try URL(
                     resolvingBookmarkData: bookmarkData,
-                    options: [.withSecurityScope],
+                    options: [],
                     relativeTo: nil,
                     bookmarkDataIsStale: &isStale
                 )

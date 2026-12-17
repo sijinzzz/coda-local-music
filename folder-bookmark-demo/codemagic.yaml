@@ -33,6 +33,7 @@ workflows:
           ls -la
       - name: Archive (unsigned)
         script: |
+          mkdir -p build
           set -o pipefail
           xcodebuild \
             -project FolderBookmarkDemo.xcodeproj \

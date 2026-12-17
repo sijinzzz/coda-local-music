@@ -25,11 +25,11 @@ final class FolderPickerDelegate: NSObject, UIDocumentPickerDelegate {
         super.init()
     }
 
-    func documentPicker(_ controller: UIDocumentPickerController, didPickDocumentsAt urls: [URL]) {
+    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
         onPicked?(urls)
     }
 
-    func documentPickerWasCancelled(_ controller: UIDocumentPickerController) {
+    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
         onCancelled?()
     }
 }

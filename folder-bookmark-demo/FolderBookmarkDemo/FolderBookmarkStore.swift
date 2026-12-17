@@ -109,9 +109,14 @@ final class FolderBookmarkStore: ObservableObject {
 
         // 2. Bookmark. This is the whole point of the demo: the bookmark
         // is what survives app restarts; the raw URL does not.
+        // NOTE: `.withSecurityScope` is macOS-only and does not compile
+        // on iOS (Xcode 27 build 6b23825e failed on it). On iOS use
+        // `options: []` here and when resolving; the picked URL is
+        // already security-scoped, and `startAccessingSecurityScopedResource`
+        // is still the call that opens access.
         do {
             let data = try folderURL.bookmarkData(
-                options: [.withSecurityScope],
+                options: [],
                 includingResourceValuesForKeys: nil,
                 relativeTo: nil
             )
@@ -148,7 +153,7 @@ final class FolderBookmarkStore: ObservableObject {
             var isStale = false
             resolvedURL = try URL(
                 resolvingBookmarkData: data,
-                options: [.withSecurityScope],
+                options: [],
                 relativeTo: nil,
                 bookmarkDataIsStale: &isStale
             )
