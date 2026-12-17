@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 /// bookmarks, and their files are played through `PlayerService` using the original URLs.
 struct LocalLibraryView: View {
     @StateObject private var store = LocalLibraryStore.shared
-    @StateObject private var picker = FilePicker()
+    @State private var showFolderImporter = false
     private let player = PlayerService.shared
     private var trackLayout = MusicLibraryTrackLayout()
     private var phoneLayout = PhonePageLayout()
@@ -139,17 +139,21 @@ struct LocalLibraryView: View {
         .sheet(isPresented: $showCloudDrive) {
             CloudDriveHubView()
         }
-        .filePickerHost(picker)
+        .fileImporter(
+            isPresented: $showFolderImporter,
+            allowedContentTypes: [.folder],
+            allowsMultipleSelection: false
+        ) { result in
+            guard case .success(let urls) = result, !urls.isEmpty else { return }
+            Task { await store.importFolders(urls: urls) }
+        }
         .task { await store.start() }
     }
 
     // MARK: - Import
 
     private func presentImport() {
-        picker.present([.folder], asCopy: false, allowsMultipleSelection: false) { result in
-            guard case .success(let urls) = result, !urls.isEmpty else { return }
-            Task { await store.importFolders(urls: urls) }
-        }
+        showFolderImporter = true
     }
 
     // MARK: - Playback
