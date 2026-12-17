@@ -16,6 +16,7 @@ struct ContentView: View {
     @EnvironmentObject private var store: FolderBookmarkStore
     @State private var showFolderImporter = false
     @State private var showFileImporter = false
+    @State private var showSingleFileImporter = false
 
     var body: some View {
         NavigationStack {
@@ -25,6 +26,7 @@ struct ContentView: View {
                 chooseFolderButton
                 chooseFolderButton2
                 chooseFilesButton
+                chooseSingleFileButton
                 logCard
                 songList
             }
@@ -56,6 +58,22 @@ struct ContentView: View {
                 store.handlePickedFiles(urls: urls)
             case .failure(let error):
                 store.logger.logError("方式三：fileImporter 多选文件失败", error: error)
+            }
+        }
+        .fileImporter(
+            isPresented: $showSingleFileImporter,
+            allowedContentTypes: [.item],
+            allowsMultipleSelection: false
+        ) { result in
+            // NOTE: Apple 文档明确说明，用户取消时 onCompletion
+            // 不会被调用，所以这里没有取消日志是正常的；只有
+            // 选到文件（成功）或出错时才会有回调。
+            store.logger.log("方式四回调：fileImporter 单选文件，result=\(result)")
+            switch result {
+            case .success(let urls):
+                store.handlePickedFiles(urls: urls)
+            case .failure(let error):
+                store.logger.logError("方式四：fileImporter 单选文件失败", error: error)
             }
         }
     }
@@ -149,6 +167,19 @@ struct ContentView: View {
         .controlSize(.large)
     }
 
+    private var chooseSingleFileButton: some View {
+        Button {
+            store.logger.log("点「方式四」：打开单选文件，点一首歌就自动回来，不用按「打开」")
+            showSingleFileImporter = true
+        } label: {
+            Label("方式四：单选一首歌（点一下就回）", systemImage: "music.note")
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 4)
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.large)
+    }
+
     // MARK: - Log
 
     private var logCard: some View {
@@ -211,7 +242,7 @@ struct ContentView: View {
                         .foregroundStyle(.secondary)
                     Text("还没有歌曲")
                         .font(.headline)
-                    Text("方式一/二选文件夹，点「打开」确认；如果点了「打开」没反应，试方式三：在音乐文件夹里全选歌曲文件。")
+                    Text("方式一/二选文件夹，点「打开」确认；如果点了「打开」没反应，试方式四：单选一首歌，点一下就自动回来，Demo 会从这首歌所在的文件夹派生出整个歌单。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
