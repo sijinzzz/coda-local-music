@@ -113,7 +113,7 @@ final class LocalLibraryStore: ObservableObject {
         #else
         let options: URL.BookmarkCreationOptions = .minimalBookmark
         #endif
-        try? folderURL.bookmarkData(
+        return try? folderURL.bookmarkData(
             options: options,
             includingResourceValuesForKeys: nil,
             relativeTo: nil
