@@ -28,8 +28,9 @@ final class FolderBookmarkStore: ObservableObject {
     @Published private(set) var isPlaying = false
 
     private static let bookmarkKey = "folderBookmarkData"
+    private static let fileBookmarksKey = "folderBookmarkDemo.fileBookmarks"
     private static let audioExtensions: Set<String> = [
-        "mp3", "m4a", "aac", "flac", "wav", "ogg",
+        "mp3", "m4a", "aac", "flac", "ape", "wav", "wma", "ogg",
     ]
 
     private let player: PlayerService
@@ -53,7 +54,9 @@ final class FolderBookmarkStore: ObservableObject {
         logger.log("App 启动：开始解析已保存的书签")
         guard let data = UserDefaults.standard.data(forKey: Self.bookmarkKey) else {
             logger.log("App 启动：UserDefaults 里没有书签，请点「选择音乐文件夹」")
-            bookmarkStatus = "未选择文件夹"
+            // Fallback from way 3: per-file bookmarks may exist even
+            // when no folder bookmark was ever saved.
+            loadFromFileBookmarks()
             return
         }
         logger.log("App 启动：找到已保存的书签，长度 \(data.count) 字节")
@@ -94,7 +97,9 @@ final class FolderBookmarkStore: ObservableObject {
         }
     }
 
-    private func handlePickedFolder(urls: [URL]) {
+    /// Way 2 (SwiftUI fileImporter) and way 1 (UIKit picker) both
+    /// end up here. Intentionally internal, not private.
+    func handlePickedFolder(urls: [URL]) {
         logger.log("✅ 回调触发：documentPicker:didPickDocumentsAt:，拿到 \(urls.count) 个 URL")
         guard let folderURL = urls.first else {
             logger.logError("回调拿到 0 个 URL，无法继续")
@@ -137,6 +142,120 @@ final class FolderBookmarkStore: ObservableObject {
         // resolved URL, not from the picked URL.
         logger.log("开始用刚保存的书签重新解析并枚举（验证书签链）")
         loadFromBookmark()
+    }
+
+    // MARK: - Way 3: multi-file fallback (no folder picker at all)
+
+    /// Called when the user picks audio files directly (way 3).
+    /// Each file gets its own bookmark, so playback works from the
+    /// original path without copying and survives restarts. As a
+    /// bonus, try deriving a folder bookmark from the first file's
+    /// parent directory: if that enumerates, the folder chain is
+    /// verified too and the songs switch to folder mode.
+    func handlePickedFiles(urls: [URL]) {
+        logger.log("✅ 回调触发：多选文件，共 \(urls.count) 个 URL")
+        let audioURLs = urls.filter { Self.audioExtensions.contains($0.pathExtension.lowercased()) }
+        logger.log("过滤音频文件：\(audioURLs.count) 首（扩展名在 mp3/m4a/aac/flac/ape/wav/wma/ogg 内）")
+        guard !audioURLs.isEmpty else {
+            logger.log("⚠️ 选到的文件里没有音频文件，请在音乐文件夹里全选歌曲文件")
+            bookmarkStatus = "没有选到音频文件"
+            return
+        }
+
+        // Try the derived folder bookmark first.
+        let parent = audioURLs[0].deletingLastPathComponent()
+        logger.log("尝试从文件所在文件夹派生书签：\(parent.path)")
+        let parentGranted = parent.startAccessingSecurityScopedResource()
+        logger.log("派生文件夹 startAccessingSecurityScopedResource=\(parentGranted)")
+        var derivedFolderWorked = false
+        do {
+            let data = try parent.bookmarkData(
+                options: [],
+                includingResourceValuesForKeys: nil,
+                relativeTo: nil
+            )
+            UserDefaults.standard.set(data, forKey: Self.bookmarkKey)
+            bookmarkData = data
+            folderName = parent.lastPathComponent
+            logger.log("✅ 派生文件夹书签生成成功，长度 \(data.count) 字节，开始枚举验证")
+            loadFromBookmark()
+            derivedFolderWorked = !songs.isEmpty
+            logger.log("派生文件夹枚举结果：\(songs.count) 首，derivedFolderWorked=\(derivedFolderWorked)")
+        } catch {
+            logger.logError("派生文件夹书签生成失败，改用逐文件书签", error: error)
+        }
+        parent.stopAccessingSecurityScopedResource()
+        if derivedFolderWorked { return }
+
+        // Per-file bookmarks.
+        var fileBookmarks: [Data] = []
+        var found: [Song] = []
+        for url in audioURLs {
+            let granted = url.startAccessingSecurityScopedResource()
+            do {
+                let data = try url.bookmarkData(
+                    options: [],
+                    includingResourceValuesForKeys: nil,
+                    relativeTo: nil
+                )
+                fileBookmarks.append(data)
+                var song = Song(url: url)
+                song.fileBookmarkData = data
+                found.append(song)
+            } catch {
+                logger.logError("逐文件书签生成失败：\(url.lastPathComponent)", error: error)
+            }
+            if granted { url.stopAccessingSecurityScopedResource() }
+        }
+        found.sort { $0.fileName.localizedStandardCompare($1.fileName) == .orderedAscending }
+        if let encoded = try? JSONEncoder().encode(fileBookmarks) {
+            UserDefaults.standard.set(encoded, forKey: Self.fileBookmarksKey)
+        }
+        folderName = parent.lastPathComponent
+        bookmarkStatus = "已选 \(found.count) 个文件（逐文件书签）"
+        songs = found
+        logger.log("逐文件书签已保存：\(found.count) 首，可重启后直接播放原路径")
+        startMetadataLoading()
+    }
+
+    /// Resolve the per-file bookmarks saved by way 3, on launch.
+    private func loadFromFileBookmarks() {
+        guard let encoded = UserDefaults.standard.data(forKey: Self.fileBookmarksKey),
+              let list = try? JSONDecoder().decode([Data].self, from: encoded),
+              !list.isEmpty
+        else {
+            bookmarkStatus = "未选择文件夹"
+            logger.log("App 启动：也没有逐文件书签，请选文件夹或多选歌曲文件")
+            return
+        }
+        logger.log("App 启动：找到逐文件书签 \(list.count) 个，开始解析")
+        var found: [Song] = []
+        for data in list {
+            do {
+                var isStale = false
+                let url = try URL(
+                    resolvingBookmarkData: data,
+                    options: [],
+                    relativeTo: nil,
+                    bookmarkDataIsStale: &isStale
+                )
+                var song = Song(url: url)
+                song.fileBookmarkData = data
+                found.append(song)
+            } catch {
+                logger.logError("逐文件书签解析失败，跳过 1 个", error: error)
+            }
+        }
+        found.sort { $0.fileName.localizedStandardCompare($1.fileName) == .orderedAscending }
+        if !found.isEmpty {
+            folderName = found[0].url.deletingLastPathComponent().lastPathComponent
+            bookmarkStatus = "已选 \(found.count) 个文件（逐文件书签）"
+            songs = found
+            logger.log("逐文件书签解析完成：\(found.count) 首")
+            startMetadataLoading()
+        } else {
+            bookmarkStatus = "逐文件书签全部失效，请重新选择"
+        }
     }
 
     // MARK: - Resolve + enumerate (single layer, no recursion)

@@ -71,6 +71,31 @@ final class PlayerService: ObservableObject {
             } catch {
                 logger.logError("播放：解析书签失败，改用枚举时得到的原 URL", error: error)
             }
+        } else if let fileBookmark = song.fileBookmarkData {
+            // Way 3: resolve this file's own bookmark.
+            do {
+                var isStale = false
+                let resolvedFile = try URL(
+                    resolvingBookmarkData: fileBookmark,
+                    options: [],
+                    relativeTo: nil,
+                    bookmarkDataIsStale: &isStale
+                )
+                logger.log("播放：解析逐文件书签成功，stale=\(isStale)")
+                if folderAccessURL != resolvedFile {
+                    stopFolderAccess()
+                }
+                if folderAccessURL == nil {
+                    let granted = resolvedFile.startAccessingSecurityScopedResource()
+                    logger.log("播放：startAccessingSecurityScopedResource=\(granted)")
+                    if granted {
+                        folderAccessURL = resolvedFile
+                    }
+                }
+                fileURL = resolvedFile
+            } catch {
+                logger.logError("播放：解析逐文件书签失败，改用原 URL", error: error)
+            }
         }
 
         logger.log("播放：\(song.fileName)")

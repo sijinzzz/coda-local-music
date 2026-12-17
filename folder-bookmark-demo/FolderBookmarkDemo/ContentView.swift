@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Single-screen verification UI.
 ///
@@ -13,6 +14,8 @@ import SwiftUI
 /// of that lives in `FolderBookmarkStore` / `FolderPickerDelegate`.
 struct ContentView: View {
     @EnvironmentObject private var store: FolderBookmarkStore
+    @State private var showFolderImporter = false
+    @State private var showFileImporter = false
 
     var body: some View {
         NavigationStack {
@@ -20,12 +23,40 @@ struct ContentView: View {
                 statusCard
                 nowPlayingCard
                 chooseFolderButton
+                chooseFolderButton2
+                chooseFilesButton
                 logCard
                 songList
             }
             .padding(.horizontal)
             .navigationTitle("FolderBookmarkDemo")
             .navigationBarTitleDisplayMode(.inline)
+        }
+        .fileImporter(
+            isPresented: $showFolderImporter,
+            allowedContentTypes: [.folder],
+            allowsMultipleSelection: false
+        ) { result in
+            store.logger.log("方式二回调：fileImporter 文件夹，result=\(result)")
+            switch result {
+            case .success(let urls):
+                store.handlePickedFolder(urls: urls)
+            case .failure(let error):
+                store.logger.logError("方式二：fileImporter 文件夹失败", error: error)
+            }
+        }
+        .fileImporter(
+            isPresented: $showFileImporter,
+            allowedContentTypes: [.item],
+            allowsMultipleSelection: true
+        ) { result in
+            store.logger.log("方式三回调：fileImporter 多选文件，result=\(result)")
+            switch result {
+            case .success(let urls):
+                store.handlePickedFiles(urls: urls)
+            case .failure(let error):
+                store.logger.logError("方式三：fileImporter 多选文件失败", error: error)
+            }
         }
     }
 
@@ -84,11 +115,37 @@ struct ContentView: View {
         Button {
             store.presentFolderPicker()
         } label: {
-            Label("选择音乐文件夹", systemImage: "folder")
+            Label("方式一：选择音乐文件夹", systemImage: "folder")
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 4)
         }
         .buttonStyle(.borderedProminent)
+        .controlSize(.large)
+    }
+
+    private var chooseFolderButton2: some View {
+        Button {
+            store.logger.log("点「方式二」：打开 SwiftUI fileImporter 选文件夹")
+            showFolderImporter = true
+        } label: {
+            Label("方式二：系统导入选文件夹", systemImage: "folder.badge.plus")
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 4)
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.large)
+    }
+
+    private var chooseFilesButton: some View {
+        Button {
+            store.logger.log("点「方式三」：打开多选文件，在音乐文件夹里全选歌曲文件")
+            showFileImporter = true
+        } label: {
+            Label("方式三：多选歌曲文件（备用）", systemImage: "music.note.list")
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 4)
+        }
+        .buttonStyle(.bordered)
         .controlSize(.large)
     }
 
@@ -154,7 +211,7 @@ struct ContentView: View {
                         .foregroundStyle(.secondary)
                     Text("还没有歌曲")
                         .font(.headline)
-                    Text("点「选择音乐文件夹」，在文件 App 里选「我的 iPhone」下的音乐文件夹。只选文件夹，不要单选文件。")
+                    Text("方式一/二选文件夹，点「打开」确认；如果点了「打开」没反应，试方式三：在音乐文件夹里全选歌曲文件。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)

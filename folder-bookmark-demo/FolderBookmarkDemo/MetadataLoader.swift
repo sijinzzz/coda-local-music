@@ -56,8 +56,27 @@ enum MetadataLoader {
                 // Re-derive the file URL from the freshly resolved folder
                 // so it is valid under this batch's security scope.
                 let fileURL: URL
+                var fileAccessURL: URL?
+                var didStartFileAccess = false
                 if let folderURL {
                     fileURL = folderURL.appendingPathComponent(song.url.lastPathComponent)
+                } else if let fileBookmark = song.fileBookmarkData {
+                    // Way 3: resolve this file's own bookmark.
+                    do {
+                        var isStale = false
+                        let resolvedFile = try URL(
+                            resolvingBookmarkData: fileBookmark,
+                            options: [],
+                            relativeTo: nil,
+                            bookmarkDataIsStale: &isStale
+                        )
+                        fileURL = resolvedFile
+                        fileAccessURL = resolvedFile
+                        didStartFileAccess = resolvedFile.startAccessingSecurityScopedResource()
+                    } catch {
+                        logger.log("⚠️ 元数据：逐文件书签解析失败（保留文件名）：\(song.fileName)")
+                        continue
+                    }
                 } else {
                     fileURL = song.url
                 }
@@ -84,6 +103,9 @@ enum MetadataLoader {
                     logger.log("⚠️ 元数据读取失败（保留文件名）：\(song.fileName)")
                 }
                 updated.append(copy)
+                if didStartFileAccess, let fileAccessURL {
+                    fileAccessURL.stopAccessingSecurityScopedResource()
+                }
             }
 
             // `defer` above runs at the end of this loop iteration, after

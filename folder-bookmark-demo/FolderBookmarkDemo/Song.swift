@@ -22,6 +22,12 @@ struct Song: Identifiable, Equatable {
     var duration: TimeInterval?
     var isMetadataLoaded: Bool
 
+    /// Per-file bookmark, only used by the multi-file fallback
+    /// (way 3): when the folder picker itself will not confirm a
+    /// folder, each picked file gets its own bookmark so playback
+    /// and metadata can resolve that file directly.
+    var fileBookmarkData: Data? = nil
+
     init(url: URL) {
         self.url = url
         self.title = url.deletingPathExtension().lastPathComponent
