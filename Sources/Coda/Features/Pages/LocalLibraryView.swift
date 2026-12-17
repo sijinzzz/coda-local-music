@@ -5,7 +5,6 @@ import UniformTypeIdentifiers
 /// bookmarks, and played through `PlayerService` using the original file URLs.
 struct LocalLibraryView: View {
     @StateObject private var store = LocalLibraryStore.shared
-    @StateObject private var picker = FilePicker()
     private let player = PlayerService.shared
     private var trackLayout = MusicLibraryTrackLayout()
     private var phoneLayout = PhonePageLayout()
@@ -13,6 +12,8 @@ struct LocalLibraryView: View {
     @State private var filter = ""
     @State private var sort: MusicLibrarySort = .original
     @State private var showCloudDrive = false
+    @State private var showAudioImporter = false
+    @State private var importError: String?
     @State private var isSelecting = false
     @State private var selectedIDs: Set<Int> = []
     @State private var confirmRemoval = false
@@ -139,17 +140,34 @@ struct LocalLibraryView: View {
         .sheet(isPresented: $showCloudDrive) {
             CloudDriveHubView()
         }
-        .filePickerHost(picker)
+        .fileImporter(
+            isPresented: $showAudioImporter,
+            allowedContentTypes: [.audio],
+            allowsMultipleSelection: true
+        ) { result in
+            switch result {
+            case .success(let urls):
+                guard !urls.isEmpty else { return }
+                Task { await store.importFiles(urls: urls) }
+            case .failure(let error):
+                importError = error.localizedDescription
+            }
+        }
+        .alert("导入本地歌曲失败", isPresented: Binding(
+            get: { importError != nil },
+            set: { if !$0 { importError = nil } }
+        )) {
+            Button("好", role: .cancel) { importError = nil }
+        } message: {
+            Text(importError ?? "")
+        }
         .task { await store.start() }
     }
 
     // MARK: - Import
 
     private func presentImport() {
-        picker.present([.audio], asCopy: false, allowsMultipleSelection: true) { result in
-            guard case .success(let urls) = result, !urls.isEmpty else { return }
-            Task { await store.importFiles(urls: urls) }
-        }
+        showAudioImporter = true
     }
 
     // MARK: - Playback
