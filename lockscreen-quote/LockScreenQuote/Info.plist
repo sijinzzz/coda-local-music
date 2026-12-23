@@ -9,7 +9,7 @@
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
-	<string>com.zhang.lockscreenquote</string>
+	<string>app.thunder9421.zebra4733</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
@@ -24,7 +24,7 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>com.zhang.lockscreenquote</string>
+			<string>app.thunder9421.zebra4733</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>lockscreenquote</string>

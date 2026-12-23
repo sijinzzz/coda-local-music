@@ -7,7 +7,7 @@
 name: LockScreenQuote
 
 options:
-  bundleIdPrefix: com.zhang
+  bundleIdPrefix: app.thunder9421
   deploymentTarget:
     iOS: "16.0"
 
@@ -15,7 +15,7 @@ targets:
   LockScreenQuote:
     type: application
     platform: iOS
-    bundleId: com.zhang.lockscreenquote
+    bundleId: app.thunder9421.zebra4733
     deploymentTarget: "16.0"
     sources:
       - path: LockScreenQuote
@@ -26,7 +26,7 @@ targets:
     settings:
       base:
         PRODUCT_NAME: LockScreenQuote
-        PRODUCT_BUNDLE_IDENTIFIER: com.zhang.lockscreenquote
+        PRODUCT_BUNDLE_IDENTIFIER: app.thunder9421.zebra4733
         INFOPLIST_FILE: LockScreenQuote/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         SWIFT_VERSION: "5.0"
@@ -40,7 +40,7 @@ targets:
   LockScreenQuoteWidget:
     type: app-extension
     platform: iOS
-    bundleId: com.zhang.lockscreenquote.widget
+    bundleId: app.thunder9421.zebra4733.widget
     deploymentTarget: "16.0"
     sources:
       - path: LockScreenQuoteWidget
@@ -49,7 +49,7 @@ targets:
     settings:
       base:
         PRODUCT_NAME: LockScreenQuoteWidget
-        PRODUCT_BUNDLE_IDENTIFIER: com.zhang.lockscreenquote.widget
+        PRODUCT_BUNDLE_IDENTIFIER: app.thunder9421.zebra4733.widget
         INFOPLIST_FILE: LockScreenQuoteWidget/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         SWIFT_VERSION: "5.0"
