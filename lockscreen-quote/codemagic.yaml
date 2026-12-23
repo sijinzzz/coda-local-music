@@ -60,8 +60,18 @@ workflows:
           echo "Widget extension point OK: $EXT_POINT"
           test -f "$APP_PATH/poems.json" || { echo "ERROR: poems.json missing from .app"; exit 1; }
           test -f "$APP_PATH/PlugIns/LockScreenQuoteWidget.appex/poems.json" || { echo "ERROR: poems.json missing from .appex"; exit 1; }
-          grep -a -q "DailyPoemWidget" "$APP_PATH/PlugIns/LockScreenQuoteWidget.appex/LockScreenQuoteWidget" || { echo "ERROR: DailyPoemWidget not in widget binary"; exit 1; }
-          grep -a -q "LockScreenQuoteWidget" "$APP_PATH/PlugIns/LockScreenQuoteWidget.appex/LockScreenQuoteWidget" || { echo "ERROR: LockScreenQuoteWidget not in widget binary"; exit 1; }
+          # NOTE: do NOT grep for the widgets' `kind` strings. The kind
+          # ("DailyPoemWidget") is consumed by WidgetKit metadata and is
+          # not stored as a plain literal in the binary — the v1 binary
+          # proves it: its kind string only matched because it coincides
+          # with the module name, while the display name "锁屏一句" is
+          # absent from the binary entirely. Instead check literals that
+          # are stored as plain text: the sentence (QuoteWidget view) and
+          # the poem widget's deep-link URL / description.
+          WIDGET_BIN="$APP_PATH/PlugIns/LockScreenQuoteWidget.appex/LockScreenQuoteWidget"
+          test -f "$WIDGET_BIN" || { echo "ERROR: widget binary not found"; ls -R "$APP_PATH/PlugIns"; exit 1; }
+          grep -a -q "何时忘却营营" "$WIDGET_BIN" || { echo "ERROR: QuoteWidget sentence not in widget binary"; exit 1; }
+          { grep -a -q "lockscreenquote://poem" "$WIDGET_BIN" || grep -a -q "每天一首唐诗或宋词" "$WIDGET_BIN"; } || { echo "ERROR: PoemWidget not in widget binary"; exit 1; }
           echo "Poem JSON in app + widget OK; both widgets present"
           rm -rf build/Payload
           mkdir -p build/Payload
