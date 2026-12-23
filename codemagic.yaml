@@ -178,3 +178,70 @@ workflows:
     artifacts:
       - music-tag-demo/build/MusicTag-unsigned.ipa
       - music-tag-demo/build/xcodebuild-archive.log
+
+  lockscreen-quote-ios-unsigned-ipa:
+    name: LockScreenQuote iOS Unsigned IPA
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+
+    environment:
+      xcode: latest
+      cocoapods: default
+
+    triggering:
+      events:
+        - push
+        - pull_request
+      branch_patterns:
+        - pattern: main
+          include: true
+          source: true
+
+    scripts:
+      - name: Install XcodeGen
+        script: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Generate Xcode project
+        script: |
+          cd lockscreen-quote
+          xcodegen generate
+          ls -la
+
+      - name: Archive (unsigned)
+        script: |
+          cd lockscreen-quote
+          mkdir -p build
+          set -o pipefail
+          xcodebuild \
+            -project LockScreenQuote.xcodeproj \
+            -scheme LockScreenQuote \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath build/LockScreenQuote.xcarchive \
+            archive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            | tee build/xcodebuild-archive.log
+
+      - name: Package unsigned IPA
+        script: |
+          cd lockscreen-quote
+          set -e
+          APP_PATH="build/LockScreenQuote.xcarchive/Products/Applications/LockScreenQuote.app"
+          test -d "$APP_PATH" || { echo "ERROR: .app not found at $APP_PATH"; ls -R build; exit 1; }
+          test -d "$APP_PATH/PlugIns/LockScreenQuoteWidget.appex" || { echo "ERROR: widget .appex missing"; ls -R "$APP_PATH"; exit 1; }
+          rm -rf build/Payload
+          mkdir -p build/Payload
+          cp -R "$APP_PATH" build/Payload/
+          cd build
+          zip -r LockScreenQuote-unsigned.ipa Payload
+          ls -lh LockScreenQuote-unsigned.ipa
+
+    artifacts:
+      - lockscreen-quote/build/LockScreenQuote-unsigned.ipa
+      - lockscreen-quote/build/xcodebuild-archive.log

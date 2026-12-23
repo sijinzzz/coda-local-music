@@ -1,0 +1,70 @@
+# LockScreenQuote — generated with XcodeGen
+#
+# Do NOT hand-edit LockScreenQuote.xcodeproj/project.pbxproj.
+# Edit this file, then run `xcodegen generate`.
+# The .pbxproj is a build artifact, not source.
+
+name: LockScreenQuote
+
+options:
+  bundleIdPrefix: com.zhang
+  deploymentTarget:
+    iOS: "16.0"
+
+targets:
+  LockScreenQuote:
+    type: application
+    platform: iOS
+    bundleId: com.zhang.lockscreenquote
+    deploymentTarget: "16.0"
+    sources:
+      - path: LockScreenQuote
+        excludes:
+          - Info.plist
+    dependencies:
+      - target: LockScreenQuoteWidget
+    settings:
+      base:
+        PRODUCT_NAME: LockScreenQuote
+        PRODUCT_BUNDLE_IDENTIFIER: com.zhang.lockscreenquote
+        INFOPLIST_FILE: LockScreenQuote/Info.plist
+        SWIFT_VERSION: "5.0"
+        IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+      debug:
+        SWIFT_OPTIMIZATION_LEVEL: "-Onone"
+    info:
+      path: LockScreenQuote/Info.plist
+
+  LockScreenQuoteWidget:
+    type: app-extension
+    platform: iOS
+    bundleId: com.zhang.lockscreenquote.widget
+    deploymentTarget: "16.0"
+    sources:
+      - path: LockScreenQuoteWidget
+        excludes:
+          - Info.plist
+    settings:
+      base:
+        PRODUCT_NAME: LockScreenQuoteWidget
+        PRODUCT_BUNDLE_IDENTIFIER: com.zhang.lockscreenquote.widget
+        INFOPLIST_FILE: LockScreenQuoteWidget/Info.plist
+        SWIFT_VERSION: "5.0"
+        IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+        TARGETED_DEVICE_FAMILY: "1"
+    info:
+      path: LockScreenQuoteWidget/Info.plist
+
+schemes:
+  LockScreenQuote:
+    build:
+      targets:
+        LockScreenQuote: all
+        LockScreenQuoteWidget: all
+    run:
+      config: Debug
+    archive:
+      config: Release
