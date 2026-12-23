@@ -61,5 +61,6 @@ struct QuoteWidget: Widget {
 struct QuoteWidgetBundle: WidgetBundle {
     var body: some Widget {
         QuoteWidget()
+        PoemWidget()
     }
 }

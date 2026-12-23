@@ -1,0 +1,75 @@
+import WidgetKit
+import SwiftUI
+
+/// Daily poem widget. The poem is picked from the date alone
+/// (days since 2026-12-24 mod poem count), so no App Groups,
+/// no shared storage and no network are needed. The timeline
+/// pre-builds one entry per midnight for today + the next 7 days.
+struct PoemEntry: TimelineEntry {
+    let date: Date
+    let poem: Poem
+}
+
+struct PoemProvider: TimelineProvider {
+    func placeholder(in context: Context) -> PoemEntry {
+        PoemEntry(date: Date(), poem: PoemStore.poem(for: Date()))
+    }
+
+    func getSnapshot(in context: Context, completion: @escaping (PoemEntry) -> Void) {
+        completion(PoemEntry(date: Date(), poem: PoemStore.poem(for: Date())))
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<PoemEntry>) -> Void) {
+        let calendar = Calendar.current
+        let startOfToday = calendar.startOfDay(for: Date())
+        var entries: [PoemEntry] = []
+        for offset in 0..<8 {
+            if let day = calendar.date(byAdding: .day, value: offset, to: startOfToday) {
+                entries.append(PoemEntry(date: day, poem: PoemStore.poem(for: day)))
+            }
+        }
+        completion(Timeline(entries: entries, policy: .atEnd))
+    }
+}
+
+struct PoemWidgetEntryView: View {
+    @Environment(\.widgetFamily) private var family
+    var entry: PoemEntry
+
+    var body: some View {
+        switch family {
+        case .accessoryInline:
+            // Inline widgets render a single line of system-styled text.
+            Text(entry.poem.famous)
+                .lineLimit(1)
+        case .accessoryRectangular:
+            VStack(alignment: .leading, spacing: 3) {
+                Text("\(entry.poem.title) · \(entry.poem.author)")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Text(entry.poem.famous)
+                    .font(.system(size: 18, weight: .semibold))
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.6)
+            }
+        default:
+            Text(entry.poem.famous)
+                .lineLimit(2)
+        }
+    }
+}
+
+struct PoemWidget: Widget {
+    let kind: String = "DailyPoemWidget"
+
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: kind, provider: PoemProvider()) { entry in
+            PoemWidgetEntryView(entry: entry)
+                .widgetURL(URL(string: "lockscreenquote://poem"))
+        }
+        .configurationDisplayName("每日诗词")
+        .description("每天一首唐诗或宋词，显示在锁屏上。")
+        .supportedFamilies([.accessoryRectangular, .accessoryInline])
+    }
+}

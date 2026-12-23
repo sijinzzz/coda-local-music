@@ -55,6 +55,14 @@ workflows:
           APP_PATH="build/LockScreenQuote.xcarchive/Products/Applications/LockScreenQuote.app"
           test -d "$APP_PATH" || { echo "ERROR: .app not found at $APP_PATH"; ls -R build; exit 1; }
           test -d "$APP_PATH/PlugIns/LockScreenQuoteWidget.appex" || { echo "ERROR: widget .appex missing"; ls -R "$APP_PATH"; exit 1; }
+          EXT_POINT=$(/usr/libexec/PlistBuddy -c "Print :NSExtension:NSExtensionPointIdentifier" "$APP_PATH/PlugIns/LockScreenQuoteWidget.appex/Info.plist") || { echo "ERROR: widget Info.plist has no NSExtension (XcodeGen info: bug?)"; exit 1; }
+          test "$EXT_POINT" = "com.apple.widgetkit-extension" || { echo "ERROR: wrong extension point: $EXT_POINT"; exit 1; }
+          echo "Widget extension point OK: $EXT_POINT"
+          test -f "$APP_PATH/poems.json" || { echo "ERROR: poems.json missing from .app"; exit 1; }
+          test -f "$APP_PATH/PlugIns/LockScreenQuoteWidget.appex/poems.json" || { echo "ERROR: poems.json missing from .appex"; exit 1; }
+          grep -a -q "DailyPoemWidget" "$APP_PATH/PlugIns/LockScreenQuoteWidget.appex/LockScreenQuoteWidget" || { echo "ERROR: DailyPoemWidget not in widget binary"; exit 1; }
+          grep -a -q "LockScreenQuoteWidget" "$APP_PATH/PlugIns/LockScreenQuoteWidget.appex/LockScreenQuoteWidget" || { echo "ERROR: LockScreenQuoteWidget not in widget binary"; exit 1; }
+          echo "Poem JSON in app + widget OK; both widgets present"
           rm -rf build/Payload
           mkdir -p build/Payload
           cp -R "$APP_PATH" build/Payload/
