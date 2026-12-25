@@ -26,6 +26,13 @@ struct QuoteWidgetEntryView: View {
     @Environment(\.widgetFamily) private var family
     var entry: QuoteEntry
 
+    private var dateText: String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "M月d日 EEEE"
+        return formatter.string(from: entry.date)
+    }
+
     var body: some View {
         switch family {
         case .accessoryInline:
@@ -36,6 +43,28 @@ struct QuoteWidgetEntryView: View {
                 .font(.system(size: 22, weight: .medium))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
+        case .systemSmall:
+            VStack(alignment: .leading, spacing: 6) {
+                Text("何时忘却营营")
+                    .font(.system(size: 24, weight: .semibold))
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+                Text(dateText)
+                    .font(.system(size: 13))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+        case .systemMedium:
+            VStack(alignment: .leading, spacing: 8) {
+                Text("何时忘却营营")
+                    .font(.system(size: 32, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Text(dateText)
+                    .font(.system(size: 14))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
         default:
             Text("何时忘却营营")
                 .font(.system(size: 20, weight: .medium))
@@ -52,8 +81,8 @@ struct QuoteWidget: Widget {
             QuoteWidgetEntryView(entry: entry)
         }
         .configurationDisplayName("锁屏一句")
-        .description("在锁屏上显示“何时忘却营营”。")
-        .supportedFamilies([.accessoryRectangular, .accessoryInline])
+        .description("在桌面或锁屏上显示“何时忘却营营”。")
+        .supportedFamilies([.accessoryRectangular, .accessoryInline, .systemSmall, .systemMedium])
     }
 }
 

@@ -53,6 +53,45 @@ struct PoemWidgetEntryView: View {
                     .lineLimit(2)
                     .minimumScaleFactor(0.6)
             }
+        case .systemSmall:
+            VStack(alignment: .leading, spacing: 4) {
+                Text(entry.poem.famous)
+                    .font(.system(size: 17, weight: .semibold))
+                    .lineLimit(3)
+                    .minimumScaleFactor(0.7)
+                Text("\(entry.poem.title) · \(entry.poem.author)")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+        case .systemMedium:
+            VStack(alignment: .leading, spacing: 4) {
+                Text("\(entry.poem.title) · \(entry.poem.author)")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                ForEach(entry.poem.lines, id: \.self) { line in
+                    Text(line)
+                        .font(.system(size: 17, weight: .medium))
+                        .lineLimit(1)
+                }
+            }
+        case .systemLarge:
+            VStack(alignment: .leading, spacing: 6) {
+                Text("\(entry.poem.title) · \(entry.poem.author)")
+                    .font(.system(size: 15, weight: .semibold))
+                    .lineLimit(1)
+                ForEach(entry.poem.lines, id: \.self) { line in
+                    Text(line)
+                        .font(.system(size: 19, weight: .medium))
+                        .lineLimit(1)
+                }
+                Spacer()
+                Text(entry.poem.famous)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
         default:
             Text(entry.poem.famous)
                 .lineLimit(2)
@@ -69,7 +108,7 @@ struct PoemWidget: Widget {
                 .widgetURL(URL(string: "lockscreenquote://poem"))
         }
         .configurationDisplayName("每日诗词")
-        .description("每天一首唐诗或宋词，显示在锁屏上。")
-        .supportedFamilies([.accessoryRectangular, .accessoryInline])
+        .description("每天一首唐诗或宋词，放在桌面上。")
+        .supportedFamilies([.accessoryRectangular, .accessoryInline, .systemSmall, .systemMedium, .systemLarge])
     }
 }
