@@ -1,8 +1,8 @@
 import WidgetKit
 import SwiftUI
 
-/// Daily poem widget. The poem is picked from the date alone
-/// (days since 2026-12-24 mod poem count), so no App Groups,
+/// Daily poem widget. The poem is picked randomly per date (the day
+/// number seeds a deterministic generator), so no App Groups,
 /// no shared storage and no network are needed. The timeline
 /// pre-builds one entry per midnight for today + the next 7 days.
 struct PoemEntry: TimelineEntry {
@@ -70,7 +70,10 @@ struct PoemWidgetEntryView: View {
             }
         case .systemMedium:
             VStack(alignment: .leading, spacing: 4) {
-                ForEach(entry.poem.lines, id: \.self) { line in
+                // Long poems (up to 60 lines) are capped at the first 6
+                // so the widget never overflows; short poems show in full.
+                // Offset ids: some poems repeat a line (e.g. 兰陵王).
+                ForEach(Array(entry.poem.lines.prefix(6).enumerated()), id: \.offset) { _, line in
                     Text(line)
                         .font(.system(size: 15, weight: .medium))
                         .lineLimit(1)
@@ -86,7 +89,8 @@ struct PoemWidgetEntryView: View {
             }
         case .systemLarge:
             VStack(alignment: .leading, spacing: 6) {
-                ForEach(entry.poem.lines, id: \.self) { line in
+                // Capped at the first 12 lines for the same reason.
+                ForEach(Array(entry.poem.lines.prefix(12).enumerated()), id: \.offset) { _, line in
                     Text(line)
                         .font(.system(size: 16, weight: .medium))
                         .lineLimit(1)
