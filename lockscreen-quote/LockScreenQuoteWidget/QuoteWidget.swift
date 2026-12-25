@@ -46,7 +46,7 @@ struct QuoteWidgetEntryView: View {
         case .systemSmall:
             VStack(alignment: .leading, spacing: 6) {
                 Text("何时忘却营营")
-                    .font(.system(size: 24, weight: .semibold))
+                    .font(.system(size: 19, weight: .semibold))
                     .lineLimit(2)
                     .minimumScaleFactor(0.8)
                 Text(dateText)
@@ -57,7 +57,7 @@ struct QuoteWidgetEntryView: View {
         case .systemMedium:
             VStack(alignment: .leading, spacing: 8) {
                 Text("何时忘却营营")
-                    .font(.system(size: 32, weight: .semibold))
+                    .font(.system(size: 24, weight: .semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                 Text(dateText)

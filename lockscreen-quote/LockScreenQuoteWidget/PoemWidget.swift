@@ -56,41 +56,53 @@ struct PoemWidgetEntryView: View {
         case .systemSmall:
             VStack(alignment: .leading, spacing: 4) {
                 Text(entry.poem.famous)
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.system(size: 15, weight: .semibold))
                     .lineLimit(3)
                     .minimumScaleFactor(0.7)
-                Text("\(entry.poem.title) · \(entry.poem.author)")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                Spacer()
+                HStack {
+                    Spacer()
+                    Text("\(entry.poem.title) · \(entry.poem.author)")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
             }
         case .systemMedium:
             VStack(alignment: .leading, spacing: 4) {
-                Text("\(entry.poem.title) · \(entry.poem.author)")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
                 ForEach(entry.poem.lines, id: \.self) { line in
                     Text(line)
-                        .font(.system(size: 17, weight: .medium))
+                        .font(.system(size: 15, weight: .medium))
+                        .lineLimit(1)
+                }
+                Spacer()
+                HStack {
+                    Spacer()
+                    Text("\(entry.poem.title) · \(entry.poem.author)")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
             }
         case .systemLarge:
             VStack(alignment: .leading, spacing: 6) {
-                Text("\(entry.poem.title) · \(entry.poem.author)")
-                    .font(.system(size: 15, weight: .semibold))
-                    .lineLimit(1)
                 ForEach(entry.poem.lines, id: \.self) { line in
                     Text(line)
-                        .font(.system(size: 19, weight: .medium))
+                        .font(.system(size: 16, weight: .medium))
                         .lineLimit(1)
                 }
-                Spacer()
                 Text(entry.poem.famous)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
+                Spacer()
+                HStack {
+                    Spacer()
+                    Text("\(entry.poem.title) · \(entry.poem.author)")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
             }
         default:
             Text(entry.poem.famous)
